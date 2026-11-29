@@ -10,8 +10,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7F5AA6)](LICENSE)
 
-Design a relational data model visually, then turn it into a Prisma schema or a
-downloadable Express + Prisma starter project.
+Design a relational data model visually, then turn it into a Prisma schema.
 
 ![ERD to Prisma editor](public/Screenshot%202026-11-29%20at%202.55.27 AM.png)
 ![Prisma schema](public/Screenshot%202026-11-29%20at%202.55.52 AM.png)
