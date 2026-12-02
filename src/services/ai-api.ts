@@ -3,7 +3,8 @@ import type {
   AIGeneratedDiagram,
   AIGenerationResult,
   AIQualityFinding,
-  AIStreamStage,
+  AIBackendStreamStage,
+  AIProgressMode,
   Field,
 } from '../types'
 
@@ -80,11 +81,17 @@ function isAIGenerationResult(value: unknown): value is AIGenerationResult {
         ))))
 }
 
-function isAIStreamStage(value: unknown): value is AIStreamStage {
-  return value === 'thinking'
-    || value === 'reasoning'
-    || value === 'generating'
-    || value === 'validating'
+function isAIStreamStage(value: unknown): value is AIBackendStreamStage {
+  return value === 'documentation_lookup'
+    || value === 'current_diagram_check'
+    || value === 'diagram_generation'
+    || value === 'conversation_generation'
+    || value === 'diagram_validation'
+    || value === 'conversation_validation'
+}
+
+function isAIProgressMode(value: unknown): value is AIProgressMode {
+  return value === 'conversation' || value === 'diagram'
 }
 
 async function getErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -99,7 +106,7 @@ async function getErrorMessage(response: Response, fallback: string): Promise<st
 
 async function readGenerationStream(
   response: Response,
-  onStage?: (stage: AIStreamStage) => void,
+  onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
 ): Promise<AIGenerationResult> {
   const reader = response.body?.getReader()
   if (!reader) throw new Error('The AI service did not return a readable response stream.')
@@ -126,8 +133,8 @@ async function readGenerationStream(
     if (!isRecord(event) || typeof event.type !== 'string') {
       throw new Error('The AI service returned an invalid progress event.')
     }
-    if (event.type === 'stage' && isAIStreamStage(event.stage)) {
-      onStage?.(event.stage)
+    if (event.type === 'stage' && isAIStreamStage(event.stage) && isAIProgressMode(event.mode)) {
+      onStage?.(event.stage, event.mode)
       return
     }
     if (event.type === 'result' && isAIGenerationResult(event.result)) {
@@ -189,7 +196,7 @@ export async function generateAIResponse(
   currentDiagram: AIGeneratedDiagram,
   history: AIConversationMessage[],
   signal?: AbortSignal,
-  onStage?: (stage: AIStreamStage) => void,
+  onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
 ): Promise<AIGenerationResult> {
   const response = await fetch(`${apiBaseUrl}/api/ai/generate`, {
     method: 'POST',

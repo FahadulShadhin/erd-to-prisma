@@ -108,13 +108,21 @@ export function analyzeDiagram(diagram: AIDiagramContext): AIQualityFinding[] {
         })
       }
     } else {
+      const source = tablesByName.get(from)
       const target = tablesByName.get(to)
-      const generatedForeignKeyName = `${relation.from}_id`.toLowerCase()
-      if (target?.fields.some((field) => field.name.toLowerCase() === generatedForeignKeyName)) {
+      const sourcePrimaryKey = source?.fields.find((field) => field.pk)
+      const generatedForeignKey = target?.fields.find(
+        (field) => field.name.toLowerCase() === `${relation.from}_id`.toLowerCase(),
+      )
+      if (
+        sourcePrimaryKey
+        && generatedForeignKey
+        && prismaScalarType(sourcePrimaryKey.type) !== prismaScalarType(generatedForeignKey.type)
+      ) {
         findings.push({
           severity: 'warning',
-          code: 'one-to-one-foreign-key-conflict',
-          message: `The one-to-one relation from "${relation.from}" generates "${relation.to}.${relation.from}_id", which is already declared as a field.`,
+          code: 'foreign-key-type-mismatch',
+          message: `Field "${relation.to}.${generatedForeignKey.name}" is used for the generated one-to-one relation to "${relation.from}", but its type differs from the referenced primary key.`,
         })
       }
     }

@@ -980,9 +980,6 @@ html, body, #root {
 }
 
 .ai-chat-progress {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
   align-self: flex-start;
   max-width: 100%;
   padding: 10px 12px;
@@ -991,47 +988,67 @@ html, body, #root {
   background: var(--color-bg);
 }
 
-.ai-chat-progress-spinner {
+.ai-chat-progress-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-chat-progress-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ai-chat-progress-step.is-active {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.ai-chat-progress-indicator {
+  position: relative;
+  display: block;
   flex: 0 0 14px;
   width: 14px;
   height: 14px;
-  margin-top: 2px;
-  border: 2px solid var(--color-border);
-  border-top-color: var(--color-accent);
+  border: 1.5px solid var(--color-border);
   border-radius: 50%;
+}
+
+.ai-chat-progress-indicator.is-active {
+  border-top-color: var(--color-accent);
   animation: ai-chat-spin 0.8s linear infinite;
+}
+
+.ai-chat-progress-indicator.is-complete {
+  border: 0;
+}
+
+.ai-chat-progress-indicator.is-complete::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 7px;
+  height: 4px;
+  border-bottom: 1.5px solid var(--color-accent);
+  border-left: 1.5px solid var(--color-accent);
+  content: '';
+  transform: rotate(-45deg);
 }
 
 @keyframes ai-chat-spin {
   to { transform: rotate(360deg); }
 }
 
-.ai-chat-progress-copy {
-  min-width: 0;
-}
-
-.ai-chat-progress-copy p {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.ai-chat-progress-stages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 9px;
-  margin-top: 5px;
-}
-
-.ai-chat-progress-stages span {
-  color: var(--color-text-secondary);
-  font-size: 10px;
-}
-
-.ai-chat-progress-stages span.is-active {
-  color: var(--color-accent);
-  font-weight: 700;
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-progress-indicator.is-active {
+    animation-duration: 2s;
+  }
 }
 
 .ai-chat-context-hint {
