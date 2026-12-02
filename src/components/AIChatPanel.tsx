@@ -9,6 +9,7 @@ import type {
 import { generateAIDiagram } from '../services/ai-api'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
+import robotIcon from '../assets/robot.svg'
 import sendIcon from '../assets/send.svg'
 import ChatMessageIcon from './ChatMessageIcon'
 
@@ -208,18 +209,24 @@ export default function AIChatPanel({
             key={message.id}
             className={`ai-chat-message ai-chat-message-${message.role}${message.tone ? ` is-${message.tone}` : ''}`}
           >
-            <span className="ai-chat-message-author">{message.role === 'user' ? 'You' : 'Muse'}</span>
-            <p>{message.content}</p>
-            {message.explanationSteps && message.explanationSteps.length > 0 && (
-              <section className="ai-chat-explanation" aria-label="Why this change">
-                <strong>Why this change?</strong>
-                <ol>
-                  {message.explanationSteps.map((step, index) => (
-                    <li key={`${index}-${step}`}>{step}</li>
-                  ))}
-                </ol>
-              </section>
-            )}
+            <div className="ai-chat-message-body">
+              {message.role === 'assistant' && (
+                <img className="ai-chat-message-icon" src={robotIcon} alt="" aria-hidden="true" />
+              )}
+              <div className="ai-chat-message-content">
+                <p>{message.content}</p>
+                {message.explanationSteps && message.explanationSteps.length > 0 && (
+                  <section className="ai-chat-explanation" aria-label="Why this change">
+                    <strong>Summary:</strong>
+                    <ol>
+                      {message.explanationSteps.map((step, index) => (
+                        <li key={`${index}-${step}`}>{step}</li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+              </div>
+            </div>
           </div>
         ))}
         {loading && (

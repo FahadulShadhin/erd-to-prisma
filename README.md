@@ -30,14 +30,16 @@ GitHub accounts, and PostgreSQL-backed diagram storage.
   enums, and relationships into a `schema.prisma` file.
 - **Scaffold a project:** download a generated Express + Prisma starter in
   JavaScript or TypeScript, including the schema and project structure.
-- **Generate an ERD with AI:** describe an application, review generated
-  tables and relationships, then add them to the current diagram.
+- **Generate an ERD with AI as a guest:** describe an application, review
+  generated tables and relationships, then add them to the current diagram.
 - **Save diagrams to an account:** sign in with GitHub to create, edit, rename,
-  switch, and delete diagrams that persist in PostgreSQL.
+  switch, and delete diagrams that persist in PostgreSQL. Sign-in is only
+  required for account-backed diagram saving.
 - **Keep account data isolated:** the API scopes diagram operations to the
   authenticated user and uses version checks to reject stale updates.
-- **Work as a guest:** signed-out diagrams are temporary. Browser storage is
-  used as a per-user cache for confirmed cloud data, not as the source of truth.
+- **Work as a guest:** diagrams are temporary until you sign in to save them.
+  Browser storage is used as a per-user cache for confirmed cloud data, not as
+  the source of truth.
 
 ## Architecture
 

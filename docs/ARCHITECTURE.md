@@ -44,8 +44,9 @@ It injects callback functions into node data and exposes shared data through `No
 
 `NodesContext` is a bridge for components such as `TableNode` and `TypeDropdown`. It is not a replacement for React Flow or the application state in `App.tsx`.
 
-AI ERD generation is available only to signed-in users when the API reports it
-enabled. It uses a conversational panel docked on the right, with recent turns
+AI ERD generation is available to guests and signed-in users when the API
+reports it enabled. Sign-in is only required to save diagrams to an account.
+The feature uses a conversational panel docked on the right, with recent turns
 and the current diagram sent as context. Provider output is streamed to the API;
 the chat shows progress stages and applies the diagram only after validation.
 Reasoning status is shown only when the provider streams a separate reasoning

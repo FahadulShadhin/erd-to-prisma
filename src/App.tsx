@@ -321,6 +321,7 @@ function getGeneratedRelationHandles(
 export default function App() {
   const [authState, setAuthState] = useState<AuthState>({ status: 'loading' })
   const [authRetryCount, setAuthRetryCount] = useState(0)
+  const [aiEnabled, setAIEnabled] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY)
@@ -355,6 +356,21 @@ export default function App() {
     }
   }, [authRetryCount])
 
+  useEffect(() => {
+    let active = true
+    void fetchAIAvailability()
+      .then((enabled) => {
+        if (active) setAIEnabled(enabled)
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to check AI availability.', error)
+        if (active) setAIEnabled(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const onSignedOut = () => setAuthState({ status: 'signed-out' })
   const onAuthRetry = () => {
     setAuthState({ status: 'loading' })
@@ -370,7 +386,7 @@ export default function App() {
     />
   )
 
-  if (authState.status === 'loading' || authState.status === 'error') {
+  if (authState.status === 'loading') {
     return (
       <div className="app-container">
         <aside className="sidebar">{authControl}</aside>
@@ -388,6 +404,7 @@ export default function App() {
           <AuthenticatedWorkspace
             key={authState.user.id}
             user={authState.user}
+            aiEnabled={aiEnabled}
             theme={theme}
             onToggleTheme={() => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')}
             authControl={authControl}
@@ -397,6 +414,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={() => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')}
             user={null}
+            aiEnabled={aiEnabled}
             authControl={authControl}
           />
         )}
@@ -414,12 +432,12 @@ type WorkspaceProps = {
 
 function AuthenticatedWorkspace({
   user,
+  aiEnabled,
   theme,
   onToggleTheme,
   authControl,
-}: WorkspaceProps & { user: AuthUser }) {
+}: WorkspaceProps & { user: AuthUser; aiEnabled: boolean }) {
   const [retryCount, setRetryCount] = useState(0)
-  const [aiEnabled, setAIEnabled] = useState(false)
   const [loadedWorkspace, setLoadedWorkspace] = useState<{
     diagrams: VersionedDiagram[]
     activeDiagramId: string
@@ -428,20 +446,6 @@ function AuthenticatedWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [importCandidates, setImportCandidates] = useState<DiagramData[]>([])
   const defaultDiagramRef = useRef<DiagramData>(createDiagram('Diagram 1'))
-
-  useEffect(() => {
-    let active = true
-    void fetchAIAvailability()
-      .then((enabled) => {
-        if (active) setAIEnabled(enabled)
-      })
-      .catch(() => {
-        if (active) setAIEnabled(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [user.id])
 
   useEffect(() => {
     let active = true

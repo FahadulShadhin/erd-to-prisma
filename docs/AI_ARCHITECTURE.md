@@ -1,11 +1,64 @@
 # AI ERD Generation Architecture
 
+## High-level system architecture
+
+```mermaid
+flowchart LR
+  Guest["Guest"] --> Browser
+  SignedIn["Signed-in user"] --> Browser
+
+  subgraph Client["Browser: React application"]
+    Browser["AI chat and ERD workspace"]
+    Diagram["Current diagram state"]
+    Canvas["React Flow canvas"]
+    Prisma["Prisma schema generator"]
+    Browser -->|"prompt + diagram context"| API
+    Diagram --> Browser
+    Browser -->|"apply validated result"| Canvas
+    Canvas --> Prisma
+  end
+
+  subgraph Backend["Express API"]
+    API["AI generation endpoint<br/>same-origin + rate limit"]
+    Prompt["Prompt construction"]
+    ProviderClient["OpenAI-compatible client"]
+    Validate["Response parsing + validation"]
+    Secrets["Server-side provider config<br/>API key never reaches browser"]
+    API --> Prompt
+    Prompt --> ProviderClient
+    Secrets --> ProviderClient
+    ProviderClient --> Validate
+    Validate -->|"validated ERD result"| API
+  end
+
+  Provider["Configured model provider<br/>Hugging Face default; Gemini or LM Studio overrides"]
+  API -->|"SSE: progress, result, or error"| Browser
+  ProviderClient -->|"inference request"| Provider
+  Provider -->|"streamed model output"| ProviderClient
+
+  subgraph Persistence["Optional account persistence"]
+    GitHub["GitHub sign-in"]
+    DiagramAPI["Authenticated diagram API"]
+    Database[("PostgreSQL")]
+    GitHub --> DiagramAPI
+    DiagramAPI --> Database
+  end
+  SignedIn --> GitHub
+  Browser -.->|"save diagrams only"| DiagramAPI
+```
+
+AI generation is available to guests; signing in is only needed to persist
+diagrams to an account. The browser sends the prompt and current diagram to the
+Express API, which calls the configured provider and validates its response
+before the frontend applies it. Account persistence is a separate, authenticated
+path.
+
 ## End-to-end flow
 
 ```mermaid
 flowchart LR
   subgraph Browser["Browser: React + React Flow"]
-    User["Signed-in user"]
+    User["Guest or signed-in user"]
     Chat["AIChatPanel<br/>prompt + recent turns"]
     DiagramContext["App.tsx<br/>current nodes, edges, enums"]
     WebAPI["ai-api.ts<br/>POST JSON + read SSE"]
@@ -24,7 +77,7 @@ flowchart LR
   end
 
   subgraph Express["Express API: server"]
-    Route["ai-routes.ts<br/>same-origin + auth + rate limit"]
+    Route["ai-routes.ts<br/>same-origin + rate limit"]
     Prompt["prompt.ts<br/>task contract + diagram context"]
     Client["openai-client.ts<br/>OpenAI SDK Chat Completions<br/>streaming"]
     Validate["validate.ts<br/>strict Zod + semantic checks"]
@@ -115,11 +168,13 @@ and validates it before returning it.
 
 ### Trust boundary and validation
 
-`POST /api/ai/generate` requires an authenticated user and same-origin request,
-validates the request shape (including a 4,000-character prompt cap), and
-applies a five-request-per-hour rate limit. The API key remains in server
-configuration. The browser sends the prompt, up to 12 recent chat turns, and
-current diagram through the authenticated API.
+`POST /api/ai/generate` is available without signing in but requires a
+same-origin request. It validates the request shape (including a
+4,000-character prompt cap) and applies a five-request-per-hour rate limit,
+keyed by user for signed-in requests and IP address for guests. The API key
+remains in server configuration. The browser sends the prompt, up to 12 recent
+chat turns, and current diagram through the API. Sign-in is used for account
+diagram persistence, not AI generation.
 
 The model response is untrusted input. Zod enforces a strict shape and bounds;
 additional checks reject duplicate tables/fields, invalid types, undeclared

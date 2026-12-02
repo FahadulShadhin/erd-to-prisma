@@ -35,19 +35,13 @@ function isSameOrigin(request: Request, response: Response): boolean {
   return false
 }
 
-function requireUser(request: Request, response: Response): boolean {
-  if (request.user) return true
-  response.status(401).json({ error: 'Authentication required.' })
-  return false
-}
-
 router.get('/api/ai/status', (_request, response) => {
   response.setHeader('Cache-Control', 'no-store')
   response.json({ enabled: aiProviderConfig.enabled })
 })
 
 router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
-  if (!isSameOrigin(request, response) || !requireUser(request, response)) return
+  if (!isSameOrigin(request, response)) return
 
   const parsed = generateRequestSchema.safeParse(request.body)
   if (!parsed.success) {
