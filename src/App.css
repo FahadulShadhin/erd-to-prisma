@@ -280,9 +280,13 @@ html, body, #root {
   outline: none;
 }
 
+.diagram-list-entry button:focus {
+  outline: none;
+}
+
 .diagram-list-entry:has(:focus-visible) {
   outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .diagram-list-entry:hover,
@@ -293,10 +297,9 @@ html, body, #root {
 }
 
 .diagram-list-entry.active {
-  border-color: var(--color-accent);
-  border-left-width: 3px;
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg-secondary));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-secondary));
+  box-shadow: none;
 }
 
 .diagram-list-actions {
