@@ -104,13 +104,21 @@ export const aiDiagramContextSchema = z.object({
 
 export type AIGeneratedDiagram = z.infer<typeof diagramSchema>
 export type AIDiagramContext = z.infer<typeof aiDiagramContextSchema>
-export type AIConversationResult = z.infer<typeof conversationResponseSchema>
+export interface AIQualityFinding {
+  severity: 'error' | 'warning' | 'info'
+  code: string
+  message: string
+}
+export type AIConversationResult = z.infer<typeof conversationResponseSchema> & {
+  qualityFindings?: AIQualityFinding[]
+}
 export type AIDiagramGenerationResult = {
   intent: z.infer<typeof diagramResponseSchema>['intent']
   diagram: AIGeneratedDiagram
   removeTables: string[]
   message: string
   explanationSteps: string[]
+  qualityFindings?: AIQualityFinding[]
 }
 export type AIGenerationResult = AIConversationResult | AIDiagramGenerationResult
 export type AIConversationMessage = z.infer<typeof conversationMessageSchema>

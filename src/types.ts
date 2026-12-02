@@ -37,12 +37,19 @@ export interface AIConversationMessage {
   content: string
 }
 
+export interface AIQualityFinding {
+  severity: 'error' | 'warning' | 'info'
+  code: string
+  message: string
+}
+
 export type AIStreamStage = 'thinking' | 'reasoning' | 'generating' | 'validating'
 
 export interface AIConversationResult {
   intent: 'conversation'
   message: string
   suggestions: string[]
+  qualityFindings: AIQualityFinding[]
 }
 
 export interface AIDiagramGenerationResult {
@@ -51,6 +58,7 @@ export interface AIDiagramGenerationResult {
   removeTables: string[]
   message: string
   explanationSteps?: string[]
+  qualityFindings: AIQualityFinding[]
 }
 
 export type AIGenerationResult = AIConversationResult | AIDiagramGenerationResult

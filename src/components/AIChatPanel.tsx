@@ -4,9 +4,12 @@ import type {
   AIGeneratedDiagram,
   AIDiagramGenerationResult,
   AIGenerationIntent,
+  AIQualityFinding,
   AIStreamStage,
 } from '../types'
 import { generateAIResponse } from '../services/ai-api'
+import { validatePrismaSchema } from '../services/prisma-validation-api'
+import { generatePrismaSchemaFromAIDiagram } from '../utils/aiDiagram'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
@@ -36,6 +39,7 @@ type ChatEntry = AIConversationMessage & {
   tone?: 'error'
   explanationSteps?: string[]
   suggestions?: string[]
+  qualityFindings?: AIQualityFinding[]
 }
 
 type Props = {
@@ -79,10 +83,11 @@ export default function AIChatPanel({
     tone?: ChatEntry['tone'],
     explanationSteps?: string[],
     suggestions?: string[],
+    qualityFindings?: AIQualityFinding[],
   ) => {
     setMessages((currentMessages) => [
       ...currentMessages,
-      { ...message, tone, explanationSteps, suggestions, id: crypto.randomUUID() },
+      { ...message, tone, explanationSteps, suggestions, qualityFindings, id: crypto.randomUUID() },
     ])
   }
 
@@ -104,7 +109,13 @@ export default function AIChatPanel({
       return
     }
     if (includeMessage) {
-      addMessage({ role: 'assistant', content: result.message }, undefined, result.explanationSteps)
+      addMessage(
+        { role: 'assistant', content: result.message },
+        undefined,
+        result.explanationSteps,
+        undefined,
+        result.qualityFindings,
+      )
     }
     setPendingReplacement(null)
   }
@@ -144,8 +155,18 @@ export default function AIChatPanel({
           undefined,
           undefined,
           result.suggestions,
+          result.qualityFindings,
         )
         return
+      }
+      setStreamStage('validating')
+      const schemaValidation = await validatePrismaSchema(
+        generatePrismaSchemaFromAIDiagram(result.diagram),
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      if (!schemaValidation.valid) {
+        throw new Error(`Generated Prisma schema did not validate:\n${schemaValidation.errors.join('\n')}`)
       }
       const hasCurrentDiagram = (
         currentDiagram.tables.length > 0
@@ -153,7 +174,13 @@ export default function AIChatPanel({
         || currentDiagram.enums.length > 0
       )
       if (result.intent === 'replace' && hasCurrentDiagram) {
-        addMessage({ role: 'assistant', content: result.message }, undefined, result.explanationSteps)
+        addMessage(
+          { role: 'assistant', content: result.message },
+          undefined,
+          result.explanationSteps,
+          undefined,
+          result.qualityFindings,
+        )
         setPendingReplacement(result)
         return
       }
@@ -307,6 +334,18 @@ export default function AIChatPanel({
                     </ol>
                   </section>
                 )}
+                {message.qualityFindings && message.qualityFindings.length > 0 && (
+                  <section className="ai-chat-quality" aria-label="ERD quality checks">
+                    <strong>ERD checks</strong>
+                    <ul>
+                      {message.qualityFindings.map((finding, index) => (
+                        <li key={`${finding.code}-${index}`} className={`is-${finding.severity}`}>
+                          {finding.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             </div>
           </div>
@@ -320,7 +359,7 @@ export default function AIChatPanel({
                   : streamStage === 'generating'
                     ? 'Generating response…'
                     : streamStage === 'validating'
-                      ? 'Validating response…'
+                      ? 'Validating Prisma schema…'
                       : 'Reasoning…'}
               </p>
               <div className="ai-chat-progress-stages" aria-hidden="true">

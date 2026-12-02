@@ -948,6 +948,37 @@ html, body, #root {
   padding-left: 18px;
 }
 
+.ai-chat-quality {
+  display: grid;
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ai-chat-quality strong {
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.ai-chat-quality ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ai-chat-quality li.is-error {
+  color: var(--color-danger, #c2413b);
+}
+
+.ai-chat-quality li.is-warning {
+  color: var(--color-warning, #9a6700);
+}
+
 .ai-chat-progress {
   display: flex;
   align-items: flex-start;

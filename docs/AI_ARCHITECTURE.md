@@ -15,6 +15,15 @@ without changing the canvas; diagram responses follow the existing apply flow.
 Assistant replies render Markdown formatting in chat; raw HTML is not enabled.
 Account persistence is a separate, authenticated path.
 
+Before each model request, the server runs deterministic quality checks on the
+current ERD and retrieves up to three relevant summaries from a small,
+curated set of official Prisma, PostgreSQL, and Microsoft database-design
+documentation. The collection covers relations, constraints, index costs,
+normalization, and reducing redundant data. Findings and documentation
+summaries are context for the model, not commands to modify the diagram. The
+response includes quality checks, shown separately from the assistant's prose;
+source links are not included in chat responses.
+
 ## End-to-end flow
 
 ![Detailed AI generation request and response flow](./ai-generation-flow.png)
@@ -132,6 +141,25 @@ Providers that omit a separate reasoning signal move directly from **Thinking**
 to **Generating**; these labels describe observable provider progress, not the
 model's private chain-of-thought.
 
+Before a generated diagram is applied, the browser uses the normal Prisma
+generator to produce `schema.prisma` and submits that text to
+`POST /api/ai/validate-schema`. The API runs the Prisma CLI validator in a
+temporary directory with a placeholder datasource URL; it does not connect to
+the database or execute migrations. Invalid output is shown in chat and is not
+applied. The endpoint is same-origin, rate-limited, and bounds the schema size.
+
+The documentation lookup uses concise locally maintained summaries associated
+with official Prisma, PostgreSQL, and Microsoft Learn references; the
+normalization overview is archived. It does not fetch arbitrary web pages at
+request time or show source links in chat. ERD quality checks are deterministic
+and advisory, and never make canvas changes on their own.
+
+The API writes structured `ai.application_tool.completed` events for the
+documentation lookup, ERD checks, and Prisma validation, with counts/outcomes
+only. `ai.model_request` logs that native model tool calling is disabled.
+Prompts, schema contents, credentials, and validation error text are not
+included in these tool-use logs.
+
 ### From ERD JSON to canvas
 
 After a diagram response passes validation, `App.tsx` maps table records to
@@ -161,6 +189,7 @@ deterministic and testable without relying on the model to draw pixels.
 Key implementation files: [`config.ts`](../server/src/config.ts),
 [`prompt.ts`](../server/src/ai/prompt.ts),
 [`openai-client.ts`](../server/src/ai/openai-client.ts),
+AI capability tools in [`server/src/ai/tools/`](../server/src/ai/tools/),
 [`validate.ts`](../server/src/ai/validate.ts),
 [`ai-routes.ts`](../server/src/routes/ai-routes.ts),
 [`ai-api.ts`](../src/services/ai-api.ts), and

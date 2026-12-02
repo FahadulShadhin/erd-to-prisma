@@ -2,6 +2,7 @@ import type {
   AIConversationMessage,
   AIGeneratedDiagram,
   AIGenerationResult,
+  AIQualityFinding,
   AIStreamStage,
   Field,
 } from '../types'
@@ -42,18 +43,32 @@ function isAIGeneratedDiagram(value: unknown): value is AIGeneratedDiagram {
       && enumDefinition.values.every((enumValue) => typeof enumValue === 'string'))
 }
 
+function isAIQualityFinding(value: unknown): value is AIQualityFinding {
+  return isRecord(value)
+    && (value.severity === 'error' || value.severity === 'warning' || value.severity === 'info')
+    && typeof value.code === 'string'
+    && typeof value.message === 'string'
+}
+
+function hasAIQualityFindings(value: Record<string, unknown>): boolean {
+  return Array.isArray(value.qualityFindings)
+    && value.qualityFindings.every(isAIQualityFinding)
+}
+
 function isAIGenerationResult(value: unknown): value is AIGenerationResult {
   if (!isRecord(value) || typeof value.intent !== 'string' || typeof value.message !== 'string') {
     return false
   }
   if (value.intent === 'conversation') {
-    return Array.isArray(value.suggestions)
+    return hasAIQualityFindings(value)
+      && Array.isArray(value.suggestions)
       && value.suggestions.length <= 8
       && value.suggestions.every((suggestion) => (
         typeof suggestion === 'string' && suggestion.trim().length > 0 && suggestion.length <= 300
       ))
   }
   return (value.intent === 'replace' || value.intent === 'update')
+    && hasAIQualityFindings(value)
     && isAIGeneratedDiagram(value.diagram)
     && Array.isArray(value.removeTables)
     && value.removeTables.every((tableName) => typeof tableName === 'string')

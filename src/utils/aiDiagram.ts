@@ -1,5 +1,6 @@
 import type { Edge, Node } from '@xyflow/react'
 import type { AIGeneratedDiagram, Field } from '../types'
+import { generatePrismaSchema } from './generatePrisma'
 
 export interface DiagramTableData {
   name: string
@@ -79,4 +80,19 @@ export function createAIDiagramContext(
     relations,
     enums: enums.map(({ name, values }) => ({ name, values: [...values] })),
   }
+}
+
+export function generatePrismaSchemaFromAIDiagram(diagram: AIGeneratedDiagram): string {
+  const nodes: Node[] = diagram.tables.map(({ name, fields }) => ({
+    id: name,
+    position: { x: 0, y: 0 },
+    data: { name, fields },
+  }))
+  const edges: Edge[] = diagram.relations.map((relation, index) => ({
+    id: `ai-validation-${index}`,
+    source: relation.from,
+    target: relation.to,
+    data: { relationType: relation.type },
+  }))
+  return generatePrismaSchema(nodes, edges, diagram.enums)
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Router, type Request, type Response } from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
@@ -8,6 +9,7 @@ import {
   aiDiagramContextSchema,
   InvalidAIResponseError,
 } from '../ai/validate.js'
+import { validatePrismaSchema } from '../ai/tools/validate-prisma-schema.js'
 
 const router = Router()
 const generateRequestSchema = z.object({
@@ -15,17 +17,33 @@ const generateRequestSchema = z.object({
   currentDiagram: aiDiagramContextSchema.optional(),
   history: aiConversationHistorySchema.optional(),
 }).strict()
+const validateSchemaRequestSchema = z.object({
+  schema: z.string().trim().min(1).max(50_000),
+}).strict()
+
+const userOrIpKeyGenerator = (request: Request) => request.user
+  ? `user:${request.user.id}`
+  : `ip:${ipKeyGenerator(request.ip ?? '127.0.0.1')}`
 
 const aiRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (request) => request.user
-    ? `user:${request.user.id}`
-    : `ip:${ipKeyGenerator(request.ip ?? '127.0.0.1')}`,
+  keyGenerator: userOrIpKeyGenerator,
   handler: (_request, response) => {
     response.status(429).json({ error: 'AI generation limit reached. Try again later.' })
+  },
+})
+
+const schemaValidationRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: userOrIpKeyGenerator,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'Schema validation limit reached. Try again later.' })
   },
 })
 
@@ -38,6 +56,37 @@ function isSameOrigin(request: Request, response: Response): boolean {
 router.get('/api/ai/status', (_request, response) => {
   response.setHeader('Cache-Control', 'no-store')
   response.json({ enabled: aiProviderConfig.enabled })
+})
+
+router.post('/api/ai/validate-schema', schemaValidationRateLimit, async (request, response) => {
+  if (!isSameOrigin(request, response)) return
+
+  const parsed = validateSchemaRequestSchema.safeParse(request.body)
+  if (!parsed.success) {
+    response.status(400).json({ error: 'Provide a Prisma schema no larger than 50000 characters.' })
+    return
+  }
+
+  const requestId = randomUUID()
+  try {
+    const result = await validatePrismaSchema(parsed.data.schema)
+    console.info(JSON.stringify({
+      event: 'ai.application_tool.completed',
+      tool: 'prisma_schema_validation',
+      requestId,
+      valid: result.valid,
+      errorCount: result.errors.length,
+    }))
+    response.json(result)
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: 'ai.application_tool.failed',
+      tool: 'prisma_schema_validation',
+      requestId,
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+    }))
+    response.status(503).json({ error: 'Prisma schema validation is unavailable. Try again later.' })
+  }
 })
 
 router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
