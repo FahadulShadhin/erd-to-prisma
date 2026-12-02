@@ -24,6 +24,13 @@ const promptExamples = [
   'Delete the teacher table and its relationships.',
 ]
 
+const minComposerHeight = 72
+
+function getMaxComposerHeight(panel: HTMLElement | null): number {
+  const panelHeight = panel?.clientHeight ?? window.innerHeight
+  return Math.max(minComposerHeight, Math.min(window.innerHeight * 0.6, panelHeight - 180))
+}
+
 type ChatEntry = AIConversationMessage & {
   id: string
   tone?: 'error'
@@ -52,9 +59,13 @@ export default function AIChatPanel({
 }: Props) {
   const [messages, setMessages] = useState<ChatEntry[]>([])
   const [draft, setDraft] = useState('')
+  const [composerHeight, setComposerHeight] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [streamStage, setStreamStage] = useState<AIStreamStage>('thinking')
   const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
+  const panelRef = useRef<HTMLElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const composerResizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
   const requestRef = useRef<AbortController | null>(null)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -169,12 +180,49 @@ export default function AIChatPanel({
     }
   }
 
+  const updateComposerHeight = (height: number) => {
+    setComposerHeight(Math.max(minComposerHeight, Math.min(getMaxComposerHeight(panelRef.current), height)))
+  }
+
+  const handleComposerResizePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !textareaRef.current) return
+
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    composerResizeStartRef.current = {
+      pointerY: event.clientY,
+      height: textareaRef.current.getBoundingClientRect().height,
+    }
+  }
+
+  const handleComposerResizePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const resizeStart = composerResizeStartRef.current
+    if (!resizeStart) return
+    updateComposerHeight(resizeStart.height + resizeStart.pointerY - event.clientY)
+  }
+
+  const handleComposerResizeKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
+
+    event.preventDefault()
+    const currentHeight = textareaRef.current?.getBoundingClientRect().height ?? minComposerHeight
+    const maxHeight = getMaxComposerHeight(panelRef.current)
+    const step = event.shiftKey ? 80 : 24
+    const nextHeight = event.key === 'Home'
+      ? minComposerHeight
+      : event.key === 'End'
+        ? maxHeight
+        : currentHeight + (event.key === 'ArrowUp' ? step : -step)
+    updateComposerHeight(nextHeight)
+  }
+
   const activeProgressIndex = progressStages.findIndex(
     (stage) => stage.toLowerCase() === streamStage,
   )
 
   return (
     <aside
+      ref={panelRef}
       className={`ai-chat-panel${open ? ' is-open' : ''}`}
       style={{ width, flexBasis: width }}
       aria-hidden={!open}
@@ -320,16 +368,43 @@ export default function AIChatPanel({
         <div className="ai-chat-context-hint">The current diagram is included as context.</div>
       )}
       <form className="ai-chat-composer" onSubmit={(event) => void sendMessage(event)}>
-        <textarea
-          aria-label="Message AI"
-          rows={3}
-          maxLength={4000}
-          placeholder="Ask a question, plan improvements, or describe an ERD change..."
-          value={draft}
-          disabled={loading || !!pendingReplacement}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleComposerKeyDown}
-        />
+        <div className="ai-chat-textarea-wrap">
+          <button
+            type="button"
+            className="ai-chat-resize-handle"
+            aria-label="Resize message input"
+            aria-keyshortcuts="ArrowUp ArrowDown Home End"
+            title="Drag upward to expand, or use the arrow keys"
+            onPointerDown={handleComposerResizePointerDown}
+            onPointerMove={handleComposerResizePointerMove}
+            onPointerUp={() => {
+              composerResizeStartRef.current = null
+            }}
+            onPointerCancel={() => {
+              composerResizeStartRef.current = null
+            }}
+            onLostPointerCapture={() => {
+              composerResizeStartRef.current = null
+            }}
+            onKeyDown={handleComposerResizeKeyDown}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 12">
+              <path d="M7 4h10M7 8h10" />
+            </svg>
+          </button>
+          <textarea
+            ref={textareaRef}
+            aria-label="Message AI"
+            rows={3}
+            maxLength={4000}
+            placeholder="Ask a question, plan improvements, or describe an ERD change..."
+            value={draft}
+            disabled={loading || !!pendingReplacement}
+            style={composerHeight === null ? undefined : { height: `${composerHeight}px` }}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={handleComposerKeyDown}
+          />
+        </div>
         <div className="ai-chat-composer-footer">
           <span>Enter to send · Shift+Enter for a new line</span>
           <button
