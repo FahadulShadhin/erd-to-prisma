@@ -154,11 +154,11 @@ normalization overview is archived. It does not fetch arbitrary web pages at
 request time or show source links in chat. ERD quality checks are deterministic
 and advisory, and never make canvas changes on their own.
 
-The API writes structured `ai.application_tool.completed` events for the
+The API writes structured `ai.application_capability.completed` events for the
 documentation lookup, ERD checks, and Prisma validation, with counts/outcomes
 only. `ai.model_request` logs that native model tool calling is disabled.
 Prompts, schema contents, credentials, and validation error text are not
-included in these tool-use logs.
+included in these capability logs.
 
 ### From ERD JSON to canvas
 
@@ -189,7 +189,8 @@ deterministic and testable without relying on the model to draw pixels.
 Key implementation files: [`config.ts`](../server/src/config.ts),
 [`prompt.ts`](../server/src/ai/prompt.ts),
 [`openai-client.ts`](../server/src/ai/openai-client.ts),
-AI capability tools in [`server/src/ai/tools/`](../server/src/ai/tools/),
+Application-side AI capabilities in
+[`server/src/ai/capabilities/`](../server/src/ai/capabilities/),
 [`validate.ts`](../server/src/ai/validate.ts),
 [`ai-routes.ts`](../server/src/routes/ai-routes.ts),
 [`ai-api.ts`](../src/services/ai-api.ts), and

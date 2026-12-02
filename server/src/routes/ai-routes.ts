@@ -9,7 +9,7 @@ import {
   aiDiagramContextSchema,
   InvalidAIResponseError,
 } from '../ai/validate.js'
-import { validatePrismaSchema } from '../ai/tools/validate-prisma-schema.js'
+import { validatePrismaSchema } from '../ai/capabilities/validate-prisma-schema.js'
 
 const router = Router()
 const generateRequestSchema = z.object({
@@ -71,8 +71,8 @@ router.post('/api/ai/validate-schema', schemaValidationRateLimit, async (request
   try {
     const result = await validatePrismaSchema(parsed.data.schema)
     console.info(JSON.stringify({
-      event: 'ai.application_tool.completed',
-      tool: 'prisma_schema_validation',
+      event: 'ai.application_capability.completed',
+      capability: 'prisma_schema_validation',
       requestId,
       valid: result.valid,
       errorCount: result.errors.length,
@@ -80,8 +80,8 @@ router.post('/api/ai/validate-schema', schemaValidationRateLimit, async (request
     response.json(result)
   } catch (error) {
     console.error(JSON.stringify({
-      event: 'ai.application_tool.failed',
-      tool: 'prisma_schema_validation',
+      event: 'ai.application_capability.failed',
+      capability: 'prisma_schema_validation',
       requestId,
       errorType: error instanceof Error ? error.name : 'UnknownError',
     }))
