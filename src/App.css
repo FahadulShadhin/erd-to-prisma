@@ -1004,6 +1004,7 @@ html, body, #root {
   padding: 8px 14px 0;
   color: var(--color-text-secondary);
   font-size: 11px;
+  margin-bottom: .2em;
 }
 
 .ai-chat-composer {
