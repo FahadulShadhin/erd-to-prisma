@@ -1,0 +1,192 @@
+import type {
+  AIConversationMessage,
+  AIGeneratedDiagram,
+  AIGenerationResult,
+  AIStreamStage,
+  Field,
+} from '../types'
+
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isField(value: unknown): value is Field {
+  return isRecord(value)
+    && typeof value.name === 'string'
+    && typeof value.type === 'string'
+    && typeof value.pk === 'boolean'
+    && typeof value.fk === 'boolean'
+    && typeof value.nullable === 'boolean'
+    && typeof value.unique === 'boolean'
+    && (!('index' in value) || typeof value.index === 'boolean')
+}
+
+function isAIGeneratedDiagram(value: unknown): value is AIGeneratedDiagram {
+  return isRecord(value)
+    && Array.isArray(value.tables)
+    && value.tables.every((table) => isRecord(table)
+      && typeof table.name === 'string'
+      && Array.isArray(table.fields)
+      && table.fields.every(isField))
+    && Array.isArray(value.relations)
+    && value.relations.every((relation) => isRecord(relation)
+      && (relation.type === 'one-to-one' || relation.type === 'one-to-many')
+      && typeof relation.from === 'string'
+      && typeof relation.to === 'string')
+    && Array.isArray(value.enums)
+    && value.enums.every((enumDefinition) => isRecord(enumDefinition)
+      && typeof enumDefinition.name === 'string'
+      && Array.isArray(enumDefinition.values)
+      && enumDefinition.values.every((enumValue) => typeof enumValue === 'string'))
+}
+
+function isAIGenerationResult(value: unknown): value is AIGenerationResult {
+  return isRecord(value)
+    && (value.intent === 'replace' || value.intent === 'update')
+    && isAIGeneratedDiagram(value.diagram)
+    && Array.isArray(value.removeTables)
+    && value.removeTables.every((tableName) => typeof tableName === 'string')
+    && typeof value.message === 'string'
+    && (!('explanationSteps' in value)
+      || (Array.isArray(value.explanationSteps)
+        && value.explanationSteps.length <= 3
+        && value.explanationSteps.every((step) => (
+          typeof step === 'string' && step.trim().length > 0 && step.length <= 240
+        ))))
+}
+
+function isAIStreamStage(value: unknown): value is AIStreamStage {
+  return value === 'thinking'
+    || value === 'reasoning'
+    || value === 'generating'
+    || value === 'validating'
+}
+
+async function getErrorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body: unknown = await response.json()
+    if (isRecord(body) && typeof body.error === 'string') return body.error
+  } catch {
+    // Keep the generic message when the server does not return JSON.
+  }
+  return fallback
+}
+
+async function readGenerationStream(
+  response: Response,
+  onStage?: (stage: AIStreamStage) => void,
+): Promise<AIGenerationResult> {
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('The AI service did not return a readable response stream.')
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let result: AIGenerationResult | null = null
+
+  const processFrame = (frame: string) => {
+    const data = frame
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trimStart())
+      .join('\n')
+    if (!data) return
+
+    let event: unknown
+    try {
+      event = JSON.parse(data) as unknown
+    } catch {
+      throw new Error('The AI service returned an invalid progress event.')
+    }
+
+    if (!isRecord(event) || typeof event.type !== 'string') {
+      throw new Error('The AI service returned an invalid progress event.')
+    }
+    if (event.type === 'stage' && isAIStreamStage(event.stage)) {
+      onStage?.(event.stage)
+      return
+    }
+    if (event.type === 'result' && isAIGenerationResult(event.result)) {
+      if (result) throw new Error('The AI service returned more than one result.')
+      result = event.result
+      return
+    }
+    if (event.type === 'error' && typeof event.error === 'string') {
+      throw new Error(event.error)
+    }
+    throw new Error('The AI service returned an invalid progress event.')
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      buffer += decoder.decode(value, { stream: !done })
+      buffer = buffer.replace(/\r\n/g, '\n')
+      let frameEnd = buffer.indexOf('\n\n')
+      while (frameEnd !== -1) {
+        processFrame(buffer.slice(0, frameEnd))
+        buffer = buffer.slice(frameEnd + 2)
+        frameEnd = buffer.indexOf('\n\n')
+      }
+      if (done) break
+    }
+    if (buffer.trim()) processFrame(buffer)
+  } catch (error) {
+    try {
+      await reader.cancel()
+    } catch (cancelError) {
+      console.error('Unable to cancel the invalid AI response stream:', cancelError)
+    }
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
+
+  if (!result) throw new Error('The AI service ended the stream without a diagram.')
+  return result
+}
+
+export async function fetchAIAvailability(): Promise<boolean> {
+  const response = await fetch(`${apiBaseUrl}/api/ai/status`, {
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) throw new Error('Unable to check AI availability.')
+
+  const result: unknown = await response.json()
+  if (!isRecord(result) || typeof result.enabled !== 'boolean') {
+    throw new Error('The AI service returned an invalid status.')
+  }
+  return result.enabled
+}
+
+export async function generateAIDiagram(
+  prompt: string,
+  currentDiagram: AIGeneratedDiagram,
+  history: AIConversationMessage[],
+  signal?: AbortSignal,
+  onStage?: (stage: AIStreamStage) => void,
+): Promise<AIGenerationResult> {
+  const response = await fetch(`${apiBaseUrl}/api/ai/generate`, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: {
+      Accept: 'text/event-stream, application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prompt, currentDiagram, history }),
+  })
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response, 'The AI service could not generate a diagram.'))
+  }
+
+  if (response.headers.get('content-type')?.includes('text/event-stream')) {
+    return readGenerationStream(response, onStage)
+  }
+
+  const result: unknown = await response.json()
+  if (!isAIGenerationResult(result)) throw new Error('The AI service returned an invalid diagram.')
+  return result
+}

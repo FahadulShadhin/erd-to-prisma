@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import closeIcon from '../assets/cross-rounded.svg'
+import closeIcon from '../assets/cross.svg'
 import loaderIcon from '../assets/loader.svg'
 import generateExpressTemplates from '../utils/generateTemplates'
 

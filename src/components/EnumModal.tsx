@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import plusIcon from '../assets/plus-rounded.svg'
-import crossIcon from '../assets/cross-rounded.svg'
+import plusIcon from '../assets/plus.svg'
+import crossIcon from '../assets/cross.svg'
 
 interface Props {
   open: boolean

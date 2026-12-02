@@ -9,6 +9,7 @@ import { config } from './config.js'
 import { pool } from './db/pool.js'
 import { authRouter } from './routes/auth-routes.js'
 import { diagramRouter } from './routes/diagram-routes.js'
+import { aiRouter } from './routes/ai-routes.js'
 
 const sessionCookieName = 'erd_to_prisma.sid'
 const PostgreSqlSessionStore = connectPgSimple(session)
@@ -62,6 +63,7 @@ app.get('/healthz', apiRateLimit, async (_request, response) => {
 
 app.use(authRouter)
 app.use(diagramRouter)
+app.use(aiRouter)
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'Not found.' })

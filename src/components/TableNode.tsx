@@ -4,10 +4,9 @@ import { Handle, Position } from "@xyflow/react";
 import React, { useState } from 'react';
 import './styles/main.css';
 import trashIcon from '../assets/trash-can.svg';
-import minusIcon from '../assets/minus-rounded.svg';
-import plusRoundedIcon from '../assets/plus-rounded.svg';
+import minusIcon from '../assets/minus.svg';
 import plusIcon from '../assets/plus.svg';
-import crossIcon from '../assets/cross-rounded.svg';
+import crossIcon from '../assets/cross.svg';
 import type { Field, UpdateFieldFn } from '../types'
 import TypeDropdown from './TypeDropdown'
 
@@ -125,15 +124,15 @@ export default function TableNode({ id, data }: { id: string; data: TableNodeDat
       
       {/* Table Header */}
       <div className="table-header">
-        <button 
+        <button
           className="collapse-btn"
           onClick={data.onToggle}
           title={data.expanded ? "Collapse" : "Expand"}
         >
-          <img 
-            src={data.expanded ? minusIcon : plusRoundedIcon} 
-            alt={data.expanded ? "Collapse" : "Expand"} 
-            className="collapse-icon" 
+          <img
+            src={data.expanded ? minusIcon : plusIcon}
+            alt={data.expanded ? "Collapse" : "Expand"}
+            className="collapse-icon"
           />
         </button>
         

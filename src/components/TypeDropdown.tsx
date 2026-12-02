@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import { NodesContext } from '../context/NodesContext'
 import type { Field, UpdateFieldFn } from '../types'
-import crossIcon from '../assets/cross-rounded.svg'
+import crossIcon from '../assets/cross.svg'
 
 interface Props {
   nodeId: string

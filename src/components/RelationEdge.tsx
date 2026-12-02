@@ -1,7 +1,7 @@
 // RelationEdge.tsx
 
 import { useState } from 'react';
-import { BaseEdge, EdgeLabelRenderer, getBezierPath } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, getBezierPath, useStore } from '@xyflow/react';
 import type { EdgeProps } from '@xyflow/react';
 
 export type RelationType = 'one-to-one' | 'one-to-many' | 'many-to-many';
@@ -17,11 +17,16 @@ export default function RelationEdge({
   sourceY,
   targetX,
   targetY,
+  source,
+  target,
   sourcePosition,
   targetPosition,
   data,
   selected,
 }: EdgeProps) {
+  const connectedNodeSelected = useStore((state) => (
+    Boolean(state.nodeLookup.get(source)?.selected || state.nodeLookup.get(target)?.selected)
+  ));
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
@@ -54,10 +59,18 @@ export default function RelationEdge({
   // Determine text labels based on relation type
   const sourceLabel = relationType === 'one-to-one' ? '1' : relationType === 'one-to-many' ? '1' : 'N';
   const targetLabel = relationType === 'one-to-one' ? '1' : relationType === 'one-to-many' ? 'N' : 'M';
+  const isHighlighted = selected || connectedNodeSelected;
 
   return (
     <>
-      <BaseEdge id={id} path={edgePath} style={{ stroke: 'var(--color-relation-edge)', strokeWidth: selected ? 2 : 1 }} />
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={{
+          stroke: isHighlighted ? 'var(--color-accent)' : 'var(--color-relation-edge)',
+          strokeWidth: isHighlighted ? 2.5 : 1,
+        }}
+      />
       
       {/* Source Marker */}
       <text
@@ -65,7 +78,12 @@ export default function RelationEdge({
         y={sourceMarkerY}
         textAnchor="middle"
         dominantBaseline="middle"
-        style={{ fontSize: '14px', fontWeight: 'bold', fill: 'var(--color-text)', pointerEvents: 'none' }}
+        style={{
+          fontSize: '14px',
+          fontWeight: 'bold',
+          fill: isHighlighted ? 'var(--color-accent)' : 'var(--color-text)',
+          pointerEvents: 'none',
+        }}
       >
         {sourceLabel}
       </text>
@@ -76,7 +94,12 @@ export default function RelationEdge({
         y={targetMarkerY}
         textAnchor="middle"
         dominantBaseline="middle"
-        style={{ fontSize: '14px', fontWeight: 'bold', fill: 'var(--color-text)', pointerEvents: 'none' }}
+        style={{
+          fontSize: '14px',
+          fontWeight: 'bold',
+          fill: isHighlighted ? 'var(--color-accent)' : 'var(--color-text)',
+          pointerEvents: 'none',
+        }}
       >
         {targetLabel}
       </text>

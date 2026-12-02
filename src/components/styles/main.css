@@ -742,6 +742,15 @@ input[type="checkbox"] {
   box-shadow: none !important;
 }
 
+.react-flow__controls.horizontal {
+  align-items: center;
+  gap: 4px;
+}
+
+.react-flow__controls.horizontal > .react-flow__controls-button {
+  margin: 0;
+}
+
 .react-flow__controls button {
   display: flex;
   align-items: center;
@@ -757,6 +766,27 @@ input[type="checkbox"] {
 
 .react-flow__controls button:hover {
   background: var(--color-bg-tertiary);
+}
+
+.table-visibility-controls {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.table-visibility-controls .react-flow__controls-button {
+  box-sizing: border-box;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 3px;
+}
+
+.table-visibility-controls .react-flow__controls-button img {
+  width: 14px;
+  height: 14px;
+  filter: var(--filter);
 }
 
 /* SVG icons inside controls */

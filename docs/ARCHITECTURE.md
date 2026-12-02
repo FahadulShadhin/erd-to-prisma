@@ -17,6 +17,10 @@ App
                  -> PostgreSQL users, OAuth identities, sessions, and diagrams
        -> typed diagram API
             -> owner-scoped PostgreSQL diagram queries
+       -> AI generation API
+            -> configured OpenAI-compatible provider (Hugging Face code default;
+               current demo uses local LM Studio with gpt-oss-20b)
+            -> validated ERD JSON appended through the existing canvas state
        -> generatePrismaSchema(nodes, edges, enums)
        -> PrismaModal
             -> copy/download schema.prisma
@@ -40,6 +44,25 @@ It injects callback functions into node data and exposes shared data through `No
 
 `NodesContext` is a bridge for components such as `TableNode` and `TypeDropdown`. It is not a replacement for React Flow or the application state in `App.tsx`.
 
+AI ERD generation is available only to signed-in users when the API reports it
+enabled. It uses a conversational panel docked on the right, with recent turns
+and the current diagram sent as context. Provider output is streamed to the API;
+the chat shows progress stages and applies the diagram only after validation.
+Reasoning status is shown only when the provider streams a separate reasoning
+delta; the reasoning content itself is never exposed. Providers that do not
+stream that signal move directly from thinking to generation. The assistant's
+response includes a concise summary and numbered, user-facing
+explanation steps for key modeling choices without exposing private
+chain-of-thought. The sidebar and chat panel can be resized with their dividers.
+The model can infer whether a request creates a new ERD or updates the current
+one. Updates preserve existing diagram items that were not changed; replacement
+requires confirmation before the current canvas is cleared. The frontend fits
+the canvas to show applied results. Explicit table deletions remove their
+connected relations and derived junction tables. The provider endpoint, model,
+and API key are configured on the server. See
+[AI integration architecture](./AI_ARCHITECTURE.md) for its data flow and
+design decisions.
+
 `App` resolves the session before rendering a workspace. Signed-in startup loads
 the user's diagrams from the API before mounting the canvas; signed-out users
 start with a fresh in-memory diagram. `AuthControl` starts GitHub sign-in and
@@ -50,7 +73,7 @@ session; provider tokens are not stored.
 
 Core types live in `src/types.ts`:
 
-- `Field`: field name, Prisma type, primary/foreign key flags, nullable, and unique.
+- `Field`: field name, Prisma type, primary/foreign key flags, nullable, unique, and optional index.
 - `DiagramListItem`: lightweight id/name pair for sidebar display.
 
 React Flow `Node` data contains `TableNodeData`, which is defined in `src/components/TableNode.tsx`. Its fields and callbacks describe a table and how it edits itself.
