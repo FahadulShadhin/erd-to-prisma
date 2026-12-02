@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1260" viewBox="0 0 1800 1260">
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1541" viewBox="0 0 1800 1541">
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
       <path d="M0 0L10 5L0 10Z" fill="#666"/>
@@ -58,9 +58,9 @@
     </style>
   </defs>
 
-  <rect width="1800" height="1260" fill="#fff"/>
+  <rect width="1800" height="1541" fill="#fff"/>
   <text x="60" y="58" class="title">ERD to Prisma — Project Architecture</text>
-  <text x="60" y="88" class="subtitle">Browser-based ER modeling · authenticated cloud persistence · Prisma generation</text>
+  <text x="60" y="88" class="subtitle">Browser-based ER modeling · guest AI generation · optional cloud persistence · Prisma generation</text>
   <line x1="60" y1="112" x2="1740" y2="112" stroke="#d6d6d6" stroke-width="1"/>
 
   <text x="60" y="153" class="section">1. Runtime architecture</text>
@@ -140,7 +140,44 @@
   <rect x="1262" y="457" width="46" height="20" fill="#fff"/>
   <text x="1285" y="472" class="label" text-anchor="middle">OAuth</text>
 
-  <text x="60" y="674" class="section">2. Build and deployment</text>
+  <text x="60" y="674" class="section">2. AI feature overview</text>
+  <rect x="60" y="698" width="1680" height="210" rx="4" fill="#fafafa" stroke="#999" stroke-width="1.5"/>
+  <text x="82" y="728" class="label">GUEST-CAPABLE AI GENERATION · SIGN-IN ONLY FOR ACCOUNT SAVING</text>
+  <text x="82" y="751" class="small">Prompt and diagram context go to the server; model output is validated before deterministic canvas updates.</text>
+
+  <rect x="82" y="770" width="280" height="104" rx="4" fill="#f5f8fc" stroke="#6c8ebf" stroke-width="2"/>
+  <text x="100" y="798" class="box-title">Browser · AIChatPanel</text>
+  <text x="100" y="824" class="small">Prompt + current diagram</text>
+  <text x="100" y="848" class="small">Guests can use AI</text>
+
+  <rect x="420" y="770" width="280" height="104" rx="4" fill="#faf7fc" stroke="#9673a6" stroke-width="2"/>
+  <text x="438" y="798" class="box-title">Express AI route</text>
+  <text x="438" y="824" class="small">Same-origin · 5/hr rate limit</text>
+  <text x="438" y="848" class="small">Login not required</text>
+
+  <rect x="758" y="770" width="280" height="104" rx="4" fill="#f5f8fc" stroke="#6c8ebf" stroke-width="2"/>
+  <text x="776" y="798" class="box-title">Model provider</text>
+  <text x="776" y="824" class="small">Hugging Face code default</text>
+  <text x="776" y="848" class="small">Gemini / LM Studio overrides</text>
+
+  <rect x="1096" y="770" width="280" height="104" rx="4" fill="#f5faf2" stroke="#82b366" stroke-width="2"/>
+  <text x="1114" y="798" class="box-title">Validate model output</text>
+  <text x="1114" y="824" class="small">Stream parsing + strict Zod</text>
+  <text x="1114" y="848" class="small">API key stays server-side</text>
+
+  <rect x="1434" y="770" width="280" height="104" rx="4" fill="#fff" stroke="#6c8ebf" stroke-width="2"/>
+  <text x="1452" y="798" class="box-title">Apply to canvas</text>
+  <text x="1452" y="824" class="small">Merge + deterministic layout</text>
+  <text x="1452" y="848" class="small">Prisma path unchanged</text>
+
+  <path d="M362 822H412" class="connector-blue"/>
+  <path d="M700 822H750" class="connector-blue"/>
+  <path d="M1038 822H1088" class="connector-green"/>
+  <path d="M1376 822H1426" class="connector-green"/>
+  <text x="82" y="895" class="small">GitHub sign-in is only for diagram persistence; guest diagrams are temporary.</text>
+
+  <g transform="translate(0 281)">
+  <text x="60" y="674" class="section">3. Build and deployment</text>
   <rect x="60" y="698" width="1680" height="260" rx="4" fill="#fafafa" stroke="#999" stroke-width="1.5"/>
   <text x="82" y="727" class="label">SOURCE REPOSITORY</text>
 
@@ -177,7 +214,7 @@
   <path d="M875 780H1030" class="connector-blue"/>
   <path d="M875 870H1030" class="connector-purple"/>
 
-  <text x="60" y="1005" class="section">3. GitHub sign-in sequence</text>
+  <text x="60" y="1005" class="section">4. GitHub sign-in sequence</text>
   <rect x="60" y="1028" width="1680" height="176" rx="4" fill="#fff" stroke="#999" stroke-width="1.5"/>
   <path d="M308 1090H350M583 1090H625M858 1090H900M1133 1090H1175M1408 1090H1450" class="connector-purple"/>
 
@@ -212,4 +249,5 @@
   <text x="1507" y="1110" class="small">then loads owned diagrams</text>
 
   <text x="1718" y="1180" class="small" text-anchor="end">Source: docs/ARCHITECTURE.md · Brand marks: Simple Icons (CC0)</text>
+  </g>
 </svg>

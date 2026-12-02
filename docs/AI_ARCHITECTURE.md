@@ -2,50 +2,10 @@
 
 ## High-level system architecture
 
-```mermaid
-flowchart LR
-  Guest["Guest"] --> Browser
-  SignedIn["Signed-in user"] --> Browser
+![High-level AI system architecture](./ai-system-architecture.png)
 
-  subgraph Client["Browser: React application"]
-    Browser["AI chat and ERD workspace"]
-    Diagram["Current diagram state"]
-    Canvas["React Flow canvas"]
-    Prisma["Prisma schema generator"]
-    Browser -->|"prompt + diagram context"| API
-    Diagram --> Browser
-    Browser -->|"apply validated result"| Canvas
-    Canvas --> Prisma
-  end
-
-  subgraph Backend["Express API"]
-    API["AI generation endpoint<br/>same-origin + rate limit"]
-    Prompt["Prompt construction"]
-    ProviderClient["OpenAI-compatible client"]
-    Validate["Response parsing + validation"]
-    Secrets["Server-side provider config<br/>API key never reaches browser"]
-    API --> Prompt
-    Prompt --> ProviderClient
-    Secrets --> ProviderClient
-    ProviderClient --> Validate
-    Validate -->|"validated ERD result"| API
-  end
-
-  Provider["Configured model provider<br/>Hugging Face default; Gemini or LM Studio overrides"]
-  API -->|"SSE: progress, result, or error"| Browser
-  ProviderClient -->|"inference request"| Provider
-  Provider -->|"streamed model output"| ProviderClient
-
-  subgraph Persistence["Optional account persistence"]
-    GitHub["GitHub sign-in"]
-    DiagramAPI["Authenticated diagram API"]
-    Database[("PostgreSQL")]
-    GitHub --> DiagramAPI
-    DiagramAPI --> Database
-  end
-  SignedIn --> GitHub
-  Browser -.->|"save diagrams only"| DiagramAPI
-```
+Diagram files: [SVG](./ai-system-architecture.svg) ·
+[PNG](./ai-system-architecture.png).
 
 AI generation is available to guests; signing in is only needed to persist
 diagrams to an account. The browser sends the prompt and current diagram to the
@@ -55,57 +15,10 @@ path.
 
 ## End-to-end flow
 
-```mermaid
-flowchart LR
-  subgraph Browser["Browser: React + React Flow"]
-    User["Guest or signed-in user"]
-    Chat["AIChatPanel<br/>prompt + recent turns"]
-    DiagramContext["App.tsx<br/>current nodes, edges, enums"]
-    WebAPI["ai-api.ts<br/>POST JSON + read SSE"]
-    Apply["addGeneratedDiagram<br/>merge or replace state"]
-    Layout["Deterministic canvas mapping<br/>tables to nodes<br/>relations to positioned edges"]
-    Canvas["React Flow canvas"]
-    Prisma["generatePrismaSchema"]
+![Detailed AI generation request and response flow](./ai-generation-flow.png)
 
-    User --> Chat
-    DiagramContext --> Chat
-    Chat --> WebAPI
-    WebAPI --> Apply
-    Apply --> Layout
-    Layout --> Canvas
-    Canvas --> Prisma
-  end
-
-  subgraph Express["Express API: server"]
-    Route["ai-routes.ts<br/>same-origin + rate limit"]
-    Prompt["prompt.ts<br/>task contract + diagram context"]
-    Client["openai-client.ts<br/>OpenAI SDK Chat Completions<br/>streaming"]
-    Validate["validate.ts<br/>strict Zod + semantic checks"]
-    Config["config.ts<br/>server-only provider settings"]
-    Route --> Prompt
-    Prompt --> Client
-    Config --> Client
-    Client --> Validate
-  end
-
-  subgraph Providers["OpenAI-compatible inference options"]
-    HFRouter["Hugging Face router<br/>code default"]
-    HostedModel["openai/gpt-oss-20b:cheapest"]
-    LMStudio["LM Studio local server<br/>current demo"]
-    LocalModel["gpt-oss-20b"]
-    HFRouter --> HostedModel
-    LMStudio --> LocalModel
-  end
-
-  WebAPI -->|"POST /api/ai/generate<br/>credentials: include"| Route
-  Client -->|"default AI_BASE_URL"| HFRouter
-  HFRouter -->|"streamed response"| Client
-  Client -->|"demo AI_BASE_URL"| LMStudio
-  LMStudio -->|"streamed response"| Client
-  Client -.->|"stage events only"| Route
-  Validate -->|"validated ERD result"| Route
-  Route -->|"SSE: stages, result, or error"| WebAPI
-```
+Diagram files: [SVG](./ai-generation-flow.svg) ·
+[PNG](./ai-generation-flow.png).
 
 The model produces the logical ERD as JSON. It does **not** choose React Flow
 coordinates or draw edges itself: the frontend converts the validated result

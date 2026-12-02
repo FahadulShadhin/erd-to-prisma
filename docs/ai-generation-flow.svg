@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1220" viewBox="0 0 2000 1220" role="img" aria-labelledby="title description">
+  <title id="title">AI ERD generation request and response flow</title>
+  <desc id="description">Detailed sequence from a guest or signed-in user prompt through the browser API client, Express request validation, prompt construction, model provider streaming, strict output validation, SSE response, deterministic canvas layout, and Prisma generation.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#2874c8"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#24836b"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#718096"/>
+    </marker>
+    <style>
+      text { font-family: Inter, Arial, Helvetica, sans-serif; fill: #172b4d; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #52657d; }
+      .panel { fill: #f3f7fc; stroke: #c7d5e5; stroke-width: 2; }
+      .panel-api { fill: #f7f5fc; stroke: #d3c9e8; }
+      .panel-provider { fill: #f2f8f6; stroke: #c2ded3; }
+      .panel-title { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+      .panel-subtitle { font-size: 14px; fill: #61738a; }
+      .card { fill: #ffffff; stroke: #cbd6e2; stroke-width: 1.5; }
+      .card-blue { fill: #eaf3ff; stroke: #8db4e3; stroke-width: 1.5; }
+      .card-purple { fill: #f0ebfa; stroke: #b7a5d9; stroke-width: 1.5; }
+      .card-green { fill: #e8f5ef; stroke: #90c9ad; stroke-width: 1.5; }
+      .card-title { font-size: 18px; font-weight: 700; }
+      .card-copy { font-size: 14px; fill: #52657d; }
+      .small { font-size: 13px; fill: #52657d; }
+      .step { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .arrow-blue { fill: none; stroke: #2874c8; stroke-width: 2.5; marker-end: url(#arrow-blue); }
+      .arrow-green { fill: none; stroke: #24836b; stroke-width: 2.5; marker-end: url(#arrow-green); }
+      .arrow-gray { fill: none; stroke: #718096; stroke-width: 2; marker-end: url(#arrow-gray); }
+      .dashed { fill: none; stroke: #718096; stroke-width: 2; stroke-dasharray: 7 6; marker-end: url(#arrow-gray); }
+    </style>
+  </defs>
+
+  <rect width="2000" height="1220" fill="#ffffff"/>
+  <text class="title" x="60" y="66">AI ERD generation — detailed request and response flow</text>
+  <text class="subtitle" x="60" y="101">The provider returns logical JSON; trusted application code validates, merges, and lays out the canvas.</text>
+  <g transform="translate(1410 92)">
+    <path d="M0 0H42" class="arrow-blue"/>
+    <text class="small" x="52" y="5">request / model input</text>
+    <path d="M220 0H262" class="arrow-green"/>
+    <text class="small" x="272" y="5">validated output</text>
+  </g>
+
+  <rect class="panel" x="50" y="145" width="520" height="1015" rx="20"/>
+  <text class="panel-title" x="82" y="184">BROWSER · REACT + REACT FLOW</text>
+  <text class="panel-subtitle" x="82" y="209">Guest or signed-in user · chat does not require login</text>
+
+  <rect class="card-blue" x="95" y="255" width="430" height="92" rx="13"/>
+  <circle cx="119" cy="279" r="13" fill="#2874c8"/>
+  <text class="step" x="115" y="283">1</text>
+  <text class="card-title" x="143" y="284">AIChatPanel</text>
+  <text class="card-copy" x="117" y="316">Latest prompt + up to 12 recent turns</text>
+
+  <rect class="card" x="95" y="390" width="430" height="82" rx="13"/>
+  <text class="card-title" x="117" y="423">Current diagram context</text>
+  <text class="card-copy" x="117" y="449">Tables · relations · enums</text>
+
+  <rect class="card" x="95" y="535" width="430" height="92" rx="13"/>
+  <circle cx="119" cy="559" r="13" fill="#2874c8"/>
+  <text class="step" x="115" y="563">2</text>
+  <text class="card-title" x="143" y="564">ai-api.ts</text>
+  <text class="card-copy" x="117" y="597">POST JSON · consume server-sent events</text>
+
+  <rect class="card-green" x="95" y="690" width="430" height="92" rx="13"/>
+  <circle cx="119" cy="714" r="13" fill="#24836b"/>
+  <text class="step" x="115" y="718">7</text>
+  <text class="card-title" x="143" y="719">Apply generated diagram</text>
+  <text class="card-copy" x="117" y="752">Merge updates or confirm replacement</text>
+
+  <rect class="card" x="95" y="825" width="430" height="92" rx="13"/>
+  <circle cx="119" cy="849" r="13" fill="#24836b"/>
+  <text class="step" x="115" y="853">8</text>
+  <text class="card-title" x="143" y="854">Deterministic canvas mapping</text>
+  <text class="card-copy" x="117" y="887">Place nodes · assign relation handles</text>
+
+  <rect class="card" x="95" y="970" width="205" height="88" rx="13"/>
+  <text class="card-title" x="116" y="1005">React Flow</text>
+  <text class="card-copy" x="116" y="1032">Rendered ERD</text>
+  <rect class="card" x="320" y="970" width="205" height="88" rx="13"/>
+  <text class="card-title" x="341" y="1005">Prisma generator</text>
+  <text class="card-copy" x="341" y="1032">Existing schema path</text>
+
+  <path class="arrow-blue" d="M310 347V385"/>
+  <text class="small" x="324" y="372">diagram context</text>
+  <path class="arrow-blue" d="M310 472V530"/>
+  <path class="arrow-green" d="M310 627V685"/>
+  <path class="arrow-green" d="M310 782V820"/>
+  <path class="arrow-gray" d="M300 1014H315"/>
+
+  <rect class="panel-api" x="620" y="145" width="720" height="1015" rx="20"/>
+  <text class="panel-title" x="652" y="184">BACKEND · EXPRESS API</text>
+  <text class="panel-subtitle" x="652" y="209">No login required for AI · API key stays server-side</text>
+
+  <rect x="680" y="250" width="600" height="82" rx="13" fill="#ffffff" stroke="#b7a5d9" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="card-title" x="702" y="283">config.ts · provider configuration</text>
+  <text class="card-copy" x="702" y="309">AI_BASE_URL · AI_MODEL · server-side API key</text>
+
+  <rect class="card-blue" x="680" y="500" width="600" height="100" rx="13"/>
+  <circle cx="704" cy="524" r="13" fill="#2874c8"/>
+  <text class="step" x="700" y="528">3</text>
+  <text class="card-title" x="728" y="529">ai-routes.ts · request boundary</text>
+  <text class="card-copy" x="702" y="560">Same-origin · IP/user rate limit · 4,000-char prompt cap</text>
+  <text class="card-copy" x="702" y="582">Returns SSE progress, validated result, or error</text>
+
+  <rect class="card" x="680" y="650" width="600" height="82" rx="13"/>
+  <circle cx="704" cy="674" r="13" fill="#2874c8"/>
+  <text class="step" x="700" y="678">4</text>
+  <text class="card-title" x="728" y="679">buildDiagramPrompt</text>
+  <text class="card-copy" x="702" y="706">Task contract + current diagram + conversation</text>
+
+  <rect class="card-purple" x="680" y="775" width="600" height="92" rx="13"/>
+  <circle cx="704" cy="799" r="13" fill="#7353a6"/>
+  <text class="step" x="700" y="803">5</text>
+  <text class="card-title" x="728" y="804">openai-client.ts · streamed completion</text>
+  <text class="card-copy" x="702" y="836">OpenAI SDK · progress stages only; no tools executed</text>
+
+  <rect class="card-green" x="680" y="910" width="600" height="92" rx="13"/>
+  <circle cx="704" cy="934" r="13" fill="#24836b"/>
+  <text class="step" x="700" y="938">6</text>
+  <text class="card-title" x="728" y="939">validate.ts · strict Zod validation</text>
+  <text class="card-copy" x="702" y="971">Reject invalid fields, relations, enums, and duplicates</text>
+
+  <path class="arrow-blue" d="M980 600V645"/>
+  <path class="arrow-blue" d="M980 732V770"/>
+  <path class="arrow-green" d="M980 867V905"/>
+  <path class="arrow-gray" d="M980 332V492"/>
+  <text class="small" x="992" y="420">configuration</text>
+  <path class="arrow-green" d="M980 1002V1045H1290V600H1285"/>
+  <text class="small" x="1080" y="1038">validated result to route</text>
+
+  <rect class="panel-provider" x="1390" y="145" width="560" height="1015" rx="20"/>
+  <text class="panel-title" x="1422" y="184">EXTERNAL MODEL PROVIDER</text>
+  <text class="panel-subtitle" x="1422" y="209">OpenAI-compatible inference endpoint</text>
+
+  <rect class="card" x="1440" y="280" width="460" height="94" rx="13"/>
+  <text class="card-title" x="1462" y="314">Hugging Face Router</text>
+  <text class="card-copy" x="1462" y="341">Code default · gpt-oss-20b:cheapest</text>
+
+  <rect class="card" x="1440" y="400" width="460" height="82" rx="13"/>
+  <text class="card-title" x="1462" y="433">Google Gemini</text>
+  <text class="card-copy" x="1462" y="459">Supported via endpoint/model override</text>
+
+  <rect class="card" x="1440" y="508" width="460" height="94" rx="13"/>
+  <text class="card-title" x="1462" y="542">LM Studio · current demo</text>
+  <text class="card-copy" x="1462" y="569">Local gpt-oss-20b · OpenAI-compatible /v1</text>
+
+  <rect x="1440" y="655" width="460" height="118" rx="13" fill="#ffffff" stroke="#90c9ad" stroke-width="1.5"/>
+  <text class="card-title" x="1462" y="690">Model output is untrusted</text>
+  <text class="card-copy" x="1462" y="718">Logical ERD JSON only; application code</text>
+  <text class="card-copy" x="1462" y="742">validates it before any canvas mutation.</text>
+
+  <rect x="1440" y="820" width="460" height="118" rx="13" fill="#ffffff" stroke="#cbd6e2" stroke-width="1.5"/>
+  <text class="card-title" x="1462" y="855">No model-controlled geometry</text>
+  <text class="card-copy" x="1462" y="883">The frontend calculates node placement,</text>
+  <text class="card-copy" x="1462" y="907">relation handles, and fit-to-view.</text>
+
+  <path class="arrow-blue" d="M1280 816H1432"/>
+  <text class="small" x="1300" y="805">inference request</text>
+  <path class="arrow-green" d="M1432 846H1287"/>
+  <text class="small" x="1300" y="868">streamed text</text>
+
+  <path class="arrow-blue" d="M525 579H672"/>
+  <text class="small" x="548" y="568">JSON request</text>
+  <path class="arrow-green" d="M680 533H600V620H532"/>
+  <text class="small" x="548" y="641">SSE events</text>
+</svg>
