@@ -42,6 +42,7 @@ function getInitialTableData(): TableNodeData {
 }
 
 type SidebarProps = {
+  width: number
   theme: 'light' | 'dark'
   onToggleTheme: () => void
   diagrams: DiagramListItem[]
@@ -59,6 +60,7 @@ type SidebarProps = {
 }
 
 export default function Sidebar({
+  width,
   theme,
   onToggleTheme,
   diagrams,
@@ -142,7 +144,7 @@ export default function Sidebar({
   }
 
   return (
-    <div className="sidebar">
+    <div className="sidebar" style={{ width, flexBasis: width }}>
       {authControl}
 
       <div className="dnd-item" draggable onDragStart={onDragStart}>

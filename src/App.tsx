@@ -1,15 +1,29 @@
 import './App.css'
-import { ReactFlow, Background, Controls, useNodesState, useEdgesState, ReactFlowProvider, useReactFlow } from '@xyflow/react'
+import { ReactFlow, Background, Controls, ControlButton, useNodesState, useEdgesState, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import type { Node, Edge, Connection, NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import collapseIcon from './assets/collapse.svg'
+import expandIcon from './assets/expand.svg'
 import TableNode, { type TableNodeData } from './components/TableNode'
-import type { DiagramListItem, Field } from './types'
+import type { AIGeneratedDiagram, AIGenerationIntent, DiagramListItem, Field } from './types'
 import RelationEdge, { type RelationType } from './components/RelationEdge'
 import Sidebar from './components/Sidebar'
 import EnumModal from './components/EnumModal'
-import { useCallback, useMemo, useRef, useEffect, useState, type ComponentProps } from 'react'
+import ChatMessageIcon from './components/ChatMessageIcon'
+import {
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { NodesContext } from './context/NodesContext'
 import AuthControl from './components/AuthControl'
+import AIChatPanel from './components/AIChatPanel'
 import { fetchCurrentUser, type AuthUser } from './services/auth-api'
 import {
   createCloudDiagram,
@@ -27,6 +41,8 @@ import {
   type DiagramData,
   type VersionedDiagram,
 } from './services/diagram-api'
+import { fetchAIAvailability } from './services/ai-api'
+import { createAIDiagramContext, getDiagramTableData } from './utils/aiDiagram'
 
 type Theme = 'light' | 'dark'
 const THEME_STORAGE_KEY = 'erd-to-prisma:theme'
@@ -255,6 +271,53 @@ function getJunctionEdgeHandles(firstNode: Node, secondNode: Node) {
   }
 }
 
+function getGeneratedRelationHandles(
+  sourceNode: Node,
+  targetNode: Node,
+  sourceRelationIndex: number,
+  targetRelationIndex: number,
+) {
+  const getCenter = (node: Node) => {
+    const table = getDiagramTableData(node)
+    const width = node.measured?.width ?? node.width ?? 440
+    const fallbackHeight = node.data.expanded === false
+      ? 52
+      : 100 + (table?.fields.length ?? 0) * 44
+    const height = node.measured?.height ?? node.height ?? fallbackHeight
+    return {
+      x: node.position.x + width / 2,
+      y: node.position.y + height / 2,
+    }
+  }
+  const sourceCenter = getCenter(sourceNode)
+  const targetCenter = getCenter(targetNode)
+  const dx = targetCenter.x - sourceCenter.x
+  const dy = targetCenter.y - sourceCenter.y
+  const horizontal = Math.abs(dx) >= Math.abs(dy)
+  const sourceSide = horizontal
+    ? dx >= 0 ? 'right' : 'left'
+    : dy >= 0 ? 'bottom' : 'top'
+  const targetSide = sourceSide === 'right'
+    ? 'left'
+    : sourceSide === 'left'
+      ? 'right'
+      : sourceSide === 'top'
+        ? 'bottom'
+        : 'top'
+  const getOffsetIndex = (delta: number, relationIndex: number) => {
+    const preferredIndex = Math.abs(delta) > 40 ? delta < 0 ? 0 : 2 : 1
+    return (preferredIndex + relationIndex) % 3
+  }
+  const offsetNames = horizontal ? ['top', 'center', 'bottom'] : ['left', 'center', 'right']
+  const sourceOffset = offsetNames[getOffsetIndex(horizontal ? dy : dx, sourceRelationIndex)]
+  const targetOffset = offsetNames[getOffsetIndex(horizontal ? -dy : -dx, targetRelationIndex)]
+
+  return {
+    sourceHandle: `${sourceSide}-${sourceOffset}-source`,
+    targetHandle: `${targetSide}-${targetOffset}`,
+  }
+}
+
 export default function App() {
   const [authState, setAuthState] = useState<AuthState>({ status: 'loading' })
   const [authRetryCount, setAuthRetryCount] = useState(0)
@@ -356,6 +419,7 @@ function AuthenticatedWorkspace({
   authControl,
 }: WorkspaceProps & { user: AuthUser }) {
   const [retryCount, setRetryCount] = useState(0)
+  const [aiEnabled, setAIEnabled] = useState(false)
   const [loadedWorkspace, setLoadedWorkspace] = useState<{
     diagrams: VersionedDiagram[]
     activeDiagramId: string
@@ -364,6 +428,20 @@ function AuthenticatedWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [importCandidates, setImportCandidates] = useState<DiagramData[]>([])
   const defaultDiagramRef = useRef<DiagramData>(createDiagram('Diagram 1'))
+
+  useEffect(() => {
+    let active = true
+    void fetchAIAvailability()
+      .then((enabled) => {
+        if (active) setAIEnabled(enabled)
+      })
+      .catch(() => {
+        if (active) setAIEnabled(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [user.id])
 
   useEffect(() => {
     let active = true
@@ -419,6 +497,7 @@ function AuthenticatedWorkspace({
     return (
       <>
         <Sidebar
+          width={220}
           theme={theme}
           onToggleTheme={onToggleTheme}
           diagrams={[]}
@@ -454,6 +533,7 @@ function AuthenticatedWorkspace({
       theme={theme}
       onToggleTheme={onToggleTheme}
       user={user}
+      aiEnabled={aiEnabled}
       authControl={authControl}
       initialRecords={loadedWorkspace.diagrams}
       initialActiveDiagramId={loadedWorkspace.activeDiagramId}
@@ -472,6 +552,7 @@ function FlowCanvasWrapper({
   theme,
   onToggleTheme,
   user,
+  aiEnabled = false,
   authControl,
   initialRecords,
   initialActiveDiagramId,
@@ -480,6 +561,7 @@ function FlowCanvasWrapper({
   onImportCandidatesChange,
   onSkipLocalImport,
 }: WorkspaceProps & {
+  aiEnabled?: boolean
   initialRecords?: VersionedDiagram[]
   initialActiveDiagramId?: string
   initiallyOffline?: boolean
@@ -512,7 +594,7 @@ function FlowCanvasWrapper({
   )
   const [openDropdown, setOpenDropdown] = useState<{ nodeId: string; fieldIndex: number } | undefined>(undefined)
   const [junctionConversionEdgeId, setJunctionConversionEdgeId] = useState<string | null>(null)
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView } = useReactFlow()
   const idRef = useRef(getNodeIdSeed(initialDiagram.nodes))
   const skipNextDiagramSave = useRef(true)
   const saveTimersRef = useRef(new Map<string, number>())
@@ -980,6 +1062,207 @@ function FlowCanvasWrapper({
   }
   const closeFieldDropdown = () => setOpenDropdown(undefined)
 
+  const addGeneratedDiagram = (
+    generated: AIGeneratedDiagram,
+    intent: AIGenerationIntent,
+    removeTables: string[],
+  ): string | null => {
+    const replacing = intent === 'replace'
+    const removedTableNames = new Set(
+      replacing ? [] : removeTables.map((tableName) => tableName.toLowerCase())
+    )
+    const requestedDeletionIds = nodes.flatMap((node) => {
+      const tableData = getDiagramTableData(node)
+      return tableData && removedTableNames.has(tableData.name.toLowerCase()) ? [node.id] : []
+    })
+    const idsToDelete = replacing
+      ? new Set<string>()
+      : getTableDeletionIds(requestedDeletionIds, nodes, edges)
+    const existingNodesByName = new Map<string, Node>()
+    const tableIds = new Map<string, string>()
+    if (!replacing) {
+      for (const node of nodes) {
+        if (idsToDelete.has(node.id)) continue
+        const tableData = getDiagramTableData(node)
+        if (!tableData) return 'A table in the current diagram could not be updated.'
+        existingNodesByName.set(tableData.name.toLowerCase(), node)
+        tableIds.set(tableData.name.toLowerCase(), node.id)
+      }
+    }
+
+    const newTables = generated.tables.filter((table) => (
+      !removedTableNames.has(table.name.toLowerCase())
+      && (replacing || !existingNodesByName.has(table.name.toLowerCase()))
+    ))
+    const layoutNodeWidth = 440
+    const layoutColumnGap = 220
+    const layoutRowGap = 180
+    const retainedNodes = nodes.filter((node) => !idsToDelete.has(node.id))
+    const firstX = !replacing && retainedNodes.length > 0
+      ? Math.max(...retainedNodes.map((node) => (
+          node.position.x + (node.measured?.width ?? node.width ?? layoutNodeWidth)
+        ))) + layoutColumnGap
+      : 100
+    const firstY = !replacing && retainedNodes.length > 0
+      ? Math.min(...retainedNodes.map((node) => node.position.y))
+      : 100
+    const columnCount = Math.max(1, Math.min(3, newTables.length))
+    const columnStep = layoutNodeWidth + layoutColumnGap
+    const newTablePositions = new Map<string, { x: number; y: number }>()
+    let nextRowY = firstY
+    for (let rowStart = 0; rowStart < newTables.length; rowStart += columnCount) {
+      const row = newTables.slice(rowStart, rowStart + columnCount)
+      const maxRowHeight = Math.max(...row.map((table) => 100 + table.fields.length * 44))
+      const rowOffset = ((columnCount - row.length) * columnStep) / 2
+      row.forEach((table, columnIndex) => {
+        newTablePositions.set(table.name.toLowerCase(), {
+          x: firstX + rowOffset + columnIndex * columnStep,
+          y: nextRowY,
+        })
+      })
+      nextRowY += maxRowHeight + layoutRowGap
+    }
+
+    const updatedNodesById = new Map(nodes.map((node) => [node.id, node]))
+    const generatedNodes: Node[] = []
+    for (const table of generated.tables) {
+      const key = table.name.toLowerCase()
+      if (removedTableNames.has(key)) continue
+      const existingNode = replacing ? undefined : existingNodesByName.get(key)
+      if (existingNode) {
+        tableIds.set(key, existingNode.id)
+        const existingData = getDiagramTableData(existingNode)
+        if (!existingData) return 'A table in the current diagram could not be updated.'
+        const existingFields = existingData.fields
+        const generatedFieldsByName = new Map(table.fields.map((field) => [field.name.toLowerCase(), field]))
+        const existingFieldNames = new Set(existingFields.map((field) => field.name.toLowerCase()))
+        const fields = existingFields.map((field) => {
+          const generatedField = generatedFieldsByName.get(field.name.toLowerCase())
+          return generatedField
+            ? { ...field, ...generatedField, index: generatedField.index ?? field.index }
+            : field
+        })
+        for (const field of table.fields) {
+          if (!existingFieldNames.has(field.name.toLowerCase())) fields.push(field)
+        }
+        updatedNodesById.set(existingNode.id, {
+          ...existingNode,
+          data: { ...existingNode.data, fields, expanded: true },
+        })
+        continue
+      }
+
+      const id = String(++idRef.current)
+      tableIds.set(key, id)
+      generatedNodes.push({
+        id,
+        type: 'tableNode',
+        position: newTablePositions.get(key) ?? { x: firstX, y: firstY },
+        data: {
+          name: table.name,
+          fields: table.fields,
+          expanded: true,
+          mode: 'preview',
+        },
+      })
+    }
+
+    const nextNodes = replacing
+      ? generatedNodes
+      : [
+          ...nodes
+            .filter((node) => !idsToDelete.has(node.id))
+            .map((node) => updatedNodesById.get(node.id) ?? node),
+          ...generatedNodes,
+        ]
+    const nodeNamesById = new Map(nextNodes.map((node) => [
+      node.id,
+      getDiagramTableData(node)?.name.toLowerCase() ?? '',
+    ]))
+    const nextNodesById = new Map(nextNodes.map((node) => [node.id, node]))
+    const relationCountByNode = new Map<string, number>()
+    const getNextRelationIndex = (nodeId: string) => {
+      const currentIndex = relationCountByNode.get(nodeId) ?? 0
+      relationCountByNode.set(nodeId, currentIndex + 1)
+      return currentIndex
+    }
+    const generatedEdges: Edge[] = []
+    for (const relation of generated.relations) {
+      if (
+        removedTableNames.has(relation.from.toLowerCase())
+        || removedTableNames.has(relation.to.toLowerCase())
+      ) {
+        continue
+      }
+      const source = tableIds.get(relation.from.toLowerCase())
+      const target = tableIds.get(relation.to.toLowerCase())
+      if (!source || !target) return 'A generated relation refers to a missing table.'
+      const sourceNode = nextNodesById.get(source)
+      const targetNode = nextNodesById.get(target)
+      if (!sourceNode || !targetNode) return 'A generated relation refers to a missing table.'
+      const handles = getGeneratedRelationHandles(
+        sourceNode,
+        targetNode,
+        getNextRelationIndex(source),
+        getNextRelationIndex(target),
+      )
+      generatedEdges.push({
+        id: `${source}-${target}`,
+        type: 'relation',
+        source,
+        target,
+        sourceHandle: handles.sourceHandle,
+        targetHandle: handles.targetHandle,
+        data: { relationType: relation.type },
+      })
+    }
+
+    const relationPairKey = (edge: Edge): string | null => {
+      const sourceName = nodeNamesById.get(edge.source)
+      const targetName = nodeNamesById.get(edge.target)
+      return sourceName && targetName ? [sourceName, targetName].sort().join(':') : null
+    }
+    const updatedEdgesByPair = new Map(generatedEdges.map((edge) => [relationPairKey(edge), edge]))
+    const retainedEdges = edges.filter((edge) => !idsToDelete.has(edge.source) && !idsToDelete.has(edge.target))
+    const nextEdges = replacing
+      ? generatedEdges
+      : [
+          ...retainedEdges.map((edge) => {
+            const key = relationPairKey(edge)
+            const updatedEdge = key ? updatedEdgesByPair.get(key) : undefined
+            if (!updatedEdge) return edge
+            updatedEdgesByPair.delete(key)
+            return {
+              ...edge,
+              source: updatedEdge.source,
+              target: updatedEdge.target,
+              sourceHandle: updatedEdge.sourceHandle,
+              targetHandle: updatedEdge.targetHandle,
+              data: { ...edge.data, ...updatedEdge.data },
+            }
+          }),
+          ...updatedEdgesByPair.values(),
+        ]
+
+    setNodes(nextNodes)
+    setEdges(nextEdges)
+    setEnums((currentEnums) => {
+      if (replacing) return generated.enums
+      const mergedEnums = new Map(currentEnums.map((enumDefinition) => [
+        enumDefinition.name.toLowerCase(),
+        enumDefinition,
+      ]))
+      for (const enumDefinition of generated.enums) {
+        mergedEnums.set(enumDefinition.name.toLowerCase(), enumDefinition)
+      }
+      return [...mergedEnums.values()]
+    })
+    window.requestAnimationFrame(() => {
+      void fitView({ duration: 300, padding: 0.2 })
+    })
+    return null
+  }
+
   const nodesWithCallbacks = useMemo(() => {
     return nodes.map((node) => ({
       ...node,
@@ -1103,6 +1386,14 @@ function FlowCanvasWrapper({
     }
   }, [edges, nodes, onNodesChange, setEdges, setNodes])
 
+  const setAllTablesExpanded = (expanded: boolean) => {
+    setNodes((currentNodes) => currentNodes.map((node) => (
+      node.type !== 'tableNode' || node.data.expanded === expanded
+        ? node
+        : { ...node, data: { ...node.data, expanded } }
+    )))
+  }
+
   // Render EnumModal globally so it is not constrained by React Flow node layering
 
   const nodeTypes = useMemo(() => ({ tableNode: TableNode }), [])
@@ -1138,10 +1429,11 @@ function FlowCanvasWrapper({
   )
 
   return (
-    <NodesContext.Provider value={{ nodes: nodesWithCallbacks, edges, enums, addEnum, removeEnum, enumEditor, openEnumEditor, closeEnumEditor, openDropdown, openFieldDropdown, closeFieldDropdown }}>
-      <AppContent 
+    <NodesContext.Provider value={{ nodes: nodesWithCallbacks, edges, enums, addEnum, removeEnum, addGeneratedDiagram, enumEditor, openEnumEditor, closeEnumEditor, openDropdown, openFieldDropdown, closeFieldDropdown }}>
+      <AppContent
         theme={theme}
         onToggleTheme={onToggleTheme}
+        aiEnabled={aiEnabled}
         authControl={authControl}
         diagrams={diagramList}
         activeDiagramId={activeDiagramId}
@@ -1159,6 +1451,7 @@ function FlowCanvasWrapper({
         onRetrySave={() => {
           if (user) void syncDiagram(activeDiagramId)
         }}
+        onSetAllTablesExpanded={setAllTablesExpanded}
         nodes={nodesWithCallbacks}
         edges={edgesWithCallbacks}
         onNodesChange={handleNodesChange}
@@ -1241,6 +1534,7 @@ function FlowCanvasWrapper({
 type AppContentProps = {
   theme: Theme
   onToggleTheme: () => void
+  aiEnabled: boolean
   authControl: React.ReactNode
   diagrams: DiagramListItem[]
   activeDiagramId: string
@@ -1253,6 +1547,7 @@ type AppContentProps = {
   onSkipLocalImport: () => void
   saveState: SaveState
   onRetrySave: () => void
+  onSetAllTablesExpanded: (expanded: boolean) => void
   nodes: Node[]
   edges: Edge[]
 } & Pick<ComponentProps<typeof ReactFlow>,
@@ -1263,6 +1558,7 @@ type AppContentProps = {
 function AppContent({ 
   theme,
   onToggleTheme,
+  aiEnabled,
   authControl,
   diagrams,
   activeDiagramId,
@@ -1275,6 +1571,7 @@ function AppContent({
   onSkipLocalImport,
   saveState,
   onRetrySave,
+  onSetAllTablesExpanded,
   nodes, 
   edges, 
   onNodesChange, 
@@ -1286,9 +1583,119 @@ function AppContent({
   onDrop, 
   onDragOver
 }: AppContentProps) {
+  const [sidebarWidth, setSidebarWidth] = useState(220)
+  const [chatWidth, setChatWidth] = useState(360)
+  const [aiChatOpen, setAIChatOpen] = useState(false)
+  const [resizingSide, setResizingSide] = useState<'sidebar' | 'chat' | null>(null)
+  const [workspaceWidth, setWorkspaceWidth] = useState(0)
+  const workspaceRef = useRef<HTMLDivElement | null>(null)
+  const nodesContext = useContext(NodesContext)
+  const { fitView } = useReactFlow()
+  const currentDiagram = createAIDiagramContext(nodes, edges, nodesContext?.enums ?? [])
+  const canCollapseAllTables = nodes.some((node) => (
+    node.type === 'tableNode' && node.data.expanded === true
+  ))
+  const canExpandAllTables = nodes.some((node) => (
+    node.type === 'tableNode' && node.data.expanded !== true
+  ))
+
+  useEffect(() => {
+    if (!aiChatOpen) return
+    const frame = requestAnimationFrame(() => {
+      void fitView({ duration: 300, padding: 0.2 })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [aiChatOpen, fitView])
+
+  useEffect(() => {
+    const workspace = workspaceRef.current
+    if (!workspace) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWorkspaceWidth(entry.contentRect.width)
+    })
+    observer.observe(workspace)
+    return () => observer.disconnect()
+  }, [])
+
+  const getAvailableWidth = () => (
+    workspaceRef.current?.getBoundingClientRect().width ?? window.innerWidth
+  )
+
+  const getMaxSidebarWidth = () => {
+    const rightRailWidth = aiChatOpen ? chatWidth + 1 : 0
+    return Math.max(180, Math.min(420, (workspaceWidth || window.innerWidth) - 321 - rightRailWidth))
+  }
+
+  const getMaxChatWidth = () => (
+    Math.max(280, Math.min(560, (workspaceWidth || window.innerWidth) - 322 - sidebarWidth))
+  )
+
+  const clampSidebarWidth = (width: number) => (
+    Math.max(180, Math.min(getMaxSidebarWidth(), width))
+  )
+
+  const clampChatWidth = (width: number) => (
+    Math.max(280, Math.min(getMaxChatWidth(), width))
+  )
+
+  const openAIChat = () => {
+    const availableWidth = getAvailableWidth()
+    const nextSidebarWidth = Math.min(
+      sidebarWidth,
+      Math.max(180, Math.min(420, availableWidth - 322 - chatWidth)),
+    )
+    const nextChatWidth = Math.min(
+      chatWidth,
+      Math.max(280, Math.min(560, availableWidth - 322 - nextSidebarWidth)),
+    )
+    setSidebarWidth(nextSidebarWidth)
+    setChatWidth(nextChatWidth)
+    setAIChatOpen(true)
+  }
+
+  const startResize = (
+    side: 'sidebar' | 'chat',
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setResizingSide(side)
+  }
+
+  const moveResize = (
+    side: 'sidebar' | 'chat',
+    event: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (resizingSide !== side || !workspaceRef.current) return
+    const bounds = workspaceRef.current.getBoundingClientRect()
+    if (side === 'sidebar') {
+      setSidebarWidth(clampSidebarWidth(event.clientX - bounds.left))
+    } else {
+      setChatWidth(clampChatWidth(bounds.right - event.clientX))
+    }
+  }
+
+  const resizeByKeyboard = (side: 'sidebar' | 'chat', event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 40 : 20
+    if (side === 'sidebar' && event.key === 'ArrowLeft') {
+      event.preventDefault()
+      setSidebarWidth((width) => clampSidebarWidth(width - step))
+    } else if (side === 'sidebar' && event.key === 'ArrowRight') {
+      event.preventDefault()
+      setSidebarWidth((width) => clampSidebarWidth(width + step))
+    } else if (side === 'chat' && event.key === 'ArrowLeft') {
+      event.preventDefault()
+      setChatWidth((width) => clampChatWidth(width + step))
+    } else if (side === 'chat' && event.key === 'ArrowRight') {
+      event.preventDefault()
+      setChatWidth((width) => clampChatWidth(width - step))
+    }
+  }
+
   return (
-    <>
+    <div className="app-content" ref={workspaceRef}>
       <Sidebar
+        width={sidebarWidth}
         theme={theme}
         onToggleTheme={onToggleTheme}
         authControl={authControl}
@@ -1303,6 +1710,21 @@ function AppContent({
         onSkipLocalImport={onSkipLocalImport}
         saveState={saveState}
         onRetrySave={onRetrySave}
+      />
+      <div
+        className={`workspace-resizer${resizingSide === 'sidebar' ? ' is-resizing' : ''}`}
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={180}
+        aria-valuemax={Math.round(getMaxSidebarWidth())}
+        aria-valuenow={Math.round(sidebarWidth)}
+        tabIndex={0}
+        onPointerDown={(event) => startResize('sidebar', event)}
+        onPointerMove={(event) => moveResize('sidebar', event)}
+        onPointerUp={() => setResizingSide(null)}
+        onPointerCancel={() => setResizingSide(null)}
+        onKeyDown={(event) => resizeByKeyboard('sidebar', event)}
       />
       <div className="canvas">
         {nodes.length === 0 && (
@@ -1329,9 +1751,71 @@ function AppContent({
           fitView
         >
           <Background />
-          <Controls />
+          <Controls orientation="horizontal" style={{ bottom: 9 }}>
+            <div className="table-visibility-controls">
+              <ControlButton
+                onClick={() => onSetAllTablesExpanded(false)}
+                title="Collapse all tables"
+                aria-label="Collapse all tables"
+                disabled={!canCollapseAllTables}
+              >
+                <img src={collapseIcon} alt="" aria-hidden="true" />
+              </ControlButton>
+              <ControlButton
+                onClick={() => onSetAllTablesExpanded(true)}
+                title="Expand all tables"
+                aria-label="Expand all tables"
+                disabled={!canExpandAllTables}
+              >
+                <img src={expandIcon} alt="" aria-hidden="true" />
+              </ControlButton>
+            </div>
+          </Controls>
         </ReactFlow>
       </div>
-    </>
+      {aiEnabled && aiChatOpen && (
+        <div
+          className={`workspace-resizer${resizingSide === 'chat' ? ' is-resizing' : ''}`}
+          role="separator"
+          aria-label="Resize Chat"
+          aria-orientation="vertical"
+          aria-valuemin={280}
+          aria-valuemax={Math.round(getMaxChatWidth())}
+          aria-valuenow={Math.round(chatWidth)}
+          tabIndex={0}
+          onPointerDown={(event) => startResize('chat', event)}
+          onPointerMove={(event) => moveResize('chat', event)}
+          onPointerUp={() => setResizingSide(null)}
+          onPointerCancel={() => setResizingSide(null)}
+          onKeyDown={(event) => resizeByKeyboard('chat', event)}
+        />
+      )}
+      {aiEnabled ? (
+        <>
+          {!aiChatOpen && (
+            <button
+              type="button"
+              className="ai-chat-launcher"
+              aria-label="Open Chat"
+              title="Open Chat"
+              onClick={openAIChat}
+            >
+              <ChatMessageIcon />
+            </button>
+          )}
+          <AIChatPanel
+            open={aiChatOpen}
+            width={chatWidth}
+            currentDiagram={currentDiagram}
+            onClose={() => setAIChatOpen(false)}
+            onApplyGeneratedDiagram={(diagram, intent, removeTables) => (
+              nodesContext
+                ? nodesContext.addGeneratedDiagram(diagram, intent, removeTables)
+                : 'The diagram editor is not ready to add generated tables.'
+            )}
+          />
+        </>
+      ) : null}
+    </div>
   )
 }

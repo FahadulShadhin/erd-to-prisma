@@ -30,6 +30,8 @@ GitHub accounts, and PostgreSQL-backed diagram storage.
   enums, and relationships into a `schema.prisma` file.
 - **Scaffold a project:** download a generated Express + Prisma starter in
   JavaScript or TypeScript, including the schema and project structure.
+- **Generate an ERD with AI:** describe an application, review generated
+  tables and relationships, then add them to the current diagram.
 - **Save diagrams to an account:** sign in with GitHub to create, edit, rename,
   switch, and delete diagrams that persist in PostgreSQL.
 - **Keep account data isolated:** the API scopes diagram operations to the
@@ -89,6 +91,24 @@ server-side values in `server/.env`:
 - `GITHUB_CLIENT_SECRET`
 - `APP_ORIGIN` (for example, `http://localhost:5173`)
 - `API_ORIGIN` (for example, `http://localhost:3001`)
+- Optional AI generation using Hugging Face: `HUGGINGFACE_API_KEY` (a token with
+  Inference Providers permission). The default endpoint is Hugging Face and the
+  default open-weight model is `openai/gpt-oss-20b:cheapest`.
+- Optional AI settings: `AI_BASE_URL` changes the OpenAI-compatible endpoint,
+  `AI_API_KEY` supplies its API key, `AI_MODEL` overrides the model ID, and
+  `AI_ENABLED=false` disables generation. When using Hugging Face,
+  `HUGGINGFACE_API_KEY` is used unless `AI_API_KEY` is set.
+- To use a local LM Studio server instead, load a model, enable the server and
+  API-token authentication in **Developer > Server Settings**, then set:
+
+  ```dotenv
+  AI_BASE_URL=http://localhost:1234/v1
+  AI_API_KEY=your-lm-studio-token
+  AI_MODEL=the-model-id-shown-by-lm-studio
+  ```
+
+  Run the Express API on the same Mac as LM Studio. The local API token stays
+  server-side; do not put it in a `VITE_` variable or commit it.
 - Optional: `PORT` (defaults to `3001`) and `NODE_ENV`
 
 Register a GitHub OAuth app with the local callback URL
@@ -103,6 +123,11 @@ pnpm dev:server
 In another terminal, run `pnpm dev`. Keep real credentials out of Git. The
 development Vite server proxies `/api` and `/auth` to the local API.
 
+With Hugging Face, the model weights are open but hosted inference may consume
+credits or incur provider charges. Check your Hugging Face account's available
+credits and provider pricing before enabling it. Using LM Studio locally avoids
+hosted inference charges but uses your Mac's resources.
+
 ## Deployment
 
 - **Frontend:** build with `pnpm build` and deploy the static `dist/` output
@@ -110,7 +135,9 @@ development Vite server proxies `/api` and `/auth` to the local API.
   public API origin.
 - **API:** deploy `server/` as a separate Node.js 22 service. Configure
   `DATABASE_URL`, `SESSION_SECRET`, GitHub OAuth credentials, `APP_ORIGIN`,
-  `API_ORIGIN`, and `NODE_ENV` on the API host only.
+  `API_ORIGIN`, `NODE_ENV`, and any AI provider settings on the API host only.
+  A local LM Studio endpoint is reachable only by an API process running on
+  that same machine.
 - **Database:** run `pnpm db:migrate` against the production database before
   releasing API code that depends on a new migration.
 - **OAuth:** set the GitHub callback URL to

@@ -1,5 +1,6 @@
 import { createContext } from 'react'
 import type { Node, Edge } from '@xyflow/react'
+import type { AIGeneratedDiagram, AIGenerationIntent } from '../types'
 
 export type EnumDef = { name: string; values: string[] }
 
@@ -17,6 +18,11 @@ export type NodesContextValue =
 			enums: EnumDef[]
 			addEnum: (e: EnumDef) => void
 			removeEnum: (name: string) => void
+			addGeneratedDiagram: (
+				diagram: AIGeneratedDiagram,
+				intent: AIGenerationIntent,
+				removeTables: string[],
+			) => string | null
 			enumEditor: EnumEditorState
 			openEnumEditor: (nodeId: string, fieldIndex: number, prevType?: string) => void
 			closeEnumEditor: () => void
