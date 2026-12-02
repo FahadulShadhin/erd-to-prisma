@@ -2,11 +2,11 @@ import { Router, type Request, type Response } from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { aiProviderConfig, config } from '../config.js'
-import { AIProviderError, generateDiagram, type AIStreamStage } from '../ai/openai-client.js'
+import { AIProviderError, generateAIResponse, type AIStreamStage } from '../ai/openai-client.js'
 import {
   aiConversationHistorySchema,
   aiDiagramContextSchema,
-  InvalidAIOutputError,
+  InvalidAIResponseError,
 } from '../ai/validate.js'
 
 const router = Router()
@@ -66,7 +66,7 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
     stage: AIStreamStage
   } | {
     type: 'result'
-    result: Awaited<ReturnType<typeof generateDiagram>>
+    result: Awaited<ReturnType<typeof generateAIResponse>>
   } | {
     type: 'error'
     error: string
@@ -77,7 +77,7 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
   }
 
   try {
-    const result = await generateDiagram(
+    const result = await generateAIResponse(
       parsed.data.prompt,
       parsed.data.currentDiagram ?? { tables: [], relations: [], enums: [] },
       parsed.data.history ?? [],
@@ -88,9 +88,9 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
     response.end()
   } catch (error) {
     if (abortController.signal.aborted) return
-    if (error instanceof InvalidAIOutputError) {
-      console.warn('AI provider returned an invalid diagram:', error.reason)
-      sendEvent({ type: 'error', error: 'The AI provider returned an invalid diagram. Try again.' })
+    if (error instanceof InvalidAIResponseError) {
+      console.warn('AI provider returned an invalid response:', error.reason)
+      sendEvent({ type: 'error', error: 'The AI provider returned an invalid response. Try again.' })
     } else if (error instanceof AIProviderError) {
       console.error('AI provider request failed:', error)
       sendEvent({ type: 'error', error: error.message })

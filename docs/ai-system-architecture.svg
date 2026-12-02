@@ -37,7 +37,7 @@
 
   <rect width="1800" height="1120" fill="#ffffff"/>
   <text class="title" x="60" y="66">AI ERD generation — high-level system architecture</text>
-  <text class="subtitle" x="60" y="101">The model proposes schema data; the application validates and lays out the diagram. Sign-in is only needed to save diagrams.</text>
+  <text class="subtitle" x="60" y="101">The model returns advice or schema data; the application validates diagrams and lays out the canvas. Sign-in is only needed to save diagrams.</text>
 
   <g transform="translate(1260 92)">
     <path d="M0 0H44" class="arrow-blue"/>
@@ -61,8 +61,8 @@
   <text class="card-copy" x="112" y="442">POST JSON · read progress and result stream</text>
 
   <rect class="card-green" x="90" y="555" width="440" height="90" rx="13"/>
-  <text class="card-title" x="112" y="589">Apply validated ERD</text>
-  <text class="card-copy" x="112" y="616">Merge updates or replace after confirmation</text>
+  <text class="card-title" x="112" y="589">Display reply / apply ERD</text>
+  <text class="card-copy" x="112" y="616">Conversation stays in chat; diagrams update canvas</text>
 
   <rect class="card" x="90" y="685" width="205" height="76" rx="13"/>
   <text class="card-title" x="111" y="717">React Flow</text>
@@ -96,7 +96,7 @@
 
   <rect class="card-green" x="680" y="640" width="500" height="76" rx="13"/>
   <text class="card-title" x="702" y="671">Parse and validate JSON</text>
-  <text class="card-copy" x="702" y="695">Strict Zod shape + semantic checks</text>
+  <text class="card-copy" x="702" y="695">Strict response shape + diagram checks</text>
 
   <rect x="680" y="745" width="500" height="42" rx="11" fill="#fff" stroke="#b7a5d9" stroke-width="1.5" stroke-dasharray="6 4"/>
   <text class="small" x="702" y="771">AI_BASE_URL · AI_MODEL · server-only API key</text>
@@ -131,8 +131,8 @@
 
   <rect x="1330" y="616" width="380" height="112" rx="13" fill="#e8f5ef" stroke="#90c9ad" stroke-width="1.5"/>
   <text class="card-title" x="1352" y="650">Provider returns streamed text</text>
-  <text class="card-copy" x="1352" y="677">It proposes logical ERD JSON only;</text>
-  <text class="card-copy" x="1352" y="700">frontend code controls layout and edges.</text>
+  <text class="card-copy" x="1352" y="677">Advice or logical ERD JSON; only</text>
+  <text class="card-copy" x="1352" y="700">validated diagrams update the canvas.</text>
 
   <path class="arrow-blue" d="M1180 535H1322"/>
   <text class="line-label" x="1191" y="524" fill="#2874c8">inference</text>

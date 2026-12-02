@@ -143,7 +143,7 @@
   <text x="60" y="674" class="section">2. AI feature overview</text>
   <rect x="60" y="698" width="1680" height="210" rx="4" fill="#fafafa" stroke="#999" stroke-width="1.5"/>
   <text x="82" y="728" class="label">GUEST-CAPABLE AI GENERATION · SIGN-IN ONLY FOR ACCOUNT SAVING</text>
-  <text x="82" y="751" class="small">Prompt and diagram context go to the server; model output is validated before deterministic canvas updates.</text>
+  <text x="82" y="751" class="small">The model can discuss suggestions without editing; validated ERD output gets deterministic canvas updates.</text>
 
   <rect x="82" y="770" width="280" height="104" rx="4" fill="#f5f8fc" stroke="#6c8ebf" stroke-width="2"/>
   <text x="100" y="798" class="box-title">Browser · AIChatPanel</text>

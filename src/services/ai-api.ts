@@ -43,12 +43,20 @@ function isAIGeneratedDiagram(value: unknown): value is AIGeneratedDiagram {
 }
 
 function isAIGenerationResult(value: unknown): value is AIGenerationResult {
-  return isRecord(value)
-    && (value.intent === 'replace' || value.intent === 'update')
+  if (!isRecord(value) || typeof value.intent !== 'string' || typeof value.message !== 'string') {
+    return false
+  }
+  if (value.intent === 'conversation') {
+    return Array.isArray(value.suggestions)
+      && value.suggestions.length <= 8
+      && value.suggestions.every((suggestion) => (
+        typeof suggestion === 'string' && suggestion.trim().length > 0 && suggestion.length <= 300
+      ))
+  }
+  return (value.intent === 'replace' || value.intent === 'update')
     && isAIGeneratedDiagram(value.diagram)
     && Array.isArray(value.removeTables)
     && value.removeTables.every((tableName) => typeof tableName === 'string')
-    && typeof value.message === 'string'
     && (!('explanationSteps' in value)
       || (Array.isArray(value.explanationSteps)
         && value.explanationSteps.length <= 3
@@ -143,7 +151,7 @@ async function readGenerationStream(
     reader.releaseLock()
   }
 
-  if (!result) throw new Error('The AI service ended the stream without a diagram.')
+  if (!result) throw new Error('The AI service ended the stream without a result.')
   return result
 }
 
@@ -161,7 +169,7 @@ export async function fetchAIAvailability(): Promise<boolean> {
   return result.enabled
 }
 
-export async function generateAIDiagram(
+export async function generateAIResponse(
   prompt: string,
   currentDiagram: AIGeneratedDiagram,
   history: AIConversationMessage[],
@@ -187,6 +195,6 @@ export async function generateAIDiagram(
   }
 
   const result: unknown = await response.json()
-  if (!isAIGenerationResult(result)) throw new Error('The AI service returned an invalid diagram.')
+  if (!isAIGenerationResult(result)) throw new Error('The AI service returned an invalid response.')
   return result
 }

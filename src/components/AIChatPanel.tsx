@@ -1,22 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type {
   AIConversationMessage,
   AIGeneratedDiagram,
+  AIDiagramGenerationResult,
   AIGenerationIntent,
-  AIGenerationResult,
   AIStreamStage,
 } from '../types'
-import { generateAIDiagram } from '../services/ai-api'
+import { generateAIResponse } from '../services/ai-api'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
 import sendIcon from '../assets/send.svg'
 import ChatMessageIcon from './ChatMessageIcon'
 
+const ReactMarkdown = lazy(() => import('react-markdown'))
+
 const progressStages = ['Thinking', 'Reasoning', 'Generating', 'Validating'] as const
 
 const promptExamples = [
   'Create a school ERD with students, teachers, courses, and enrollments.',
+  'Suggest improvements to this diagram without changing it.',
   'Add an email field to the user table and make it unique.',
   'Delete the teacher table and its relationships.',
 ]
@@ -25,6 +28,7 @@ type ChatEntry = AIConversationMessage & {
   id: string
   tone?: 'error'
   explanationSteps?: string[]
+  suggestions?: string[]
 }
 
 type Props = {
@@ -50,7 +54,7 @@ export default function AIChatPanel({
   const [draft, setDraft] = useState('')
   const [loading, setLoading] = useState(false)
   const [streamStage, setStreamStage] = useState<AIStreamStage>('thinking')
-  const [pendingReplacement, setPendingReplacement] = useState<AIGenerationResult | null>(null)
+  const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
   const requestRef = useRef<AbortController | null>(null)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -63,17 +67,18 @@ export default function AIChatPanel({
     message: AIConversationMessage,
     tone?: ChatEntry['tone'],
     explanationSteps?: string[],
+    suggestions?: string[],
   ) => {
     setMessages((currentMessages) => [
       ...currentMessages,
-      { ...message, tone, explanationSteps, id: crypto.randomUUID() },
+      { ...message, tone, explanationSteps, suggestions, id: crypto.randomUUID() },
     ])
   }
 
   const close = () => onClose()
 
   const applyResult = (
-    result: AIGenerationResult,
+    result: AIDiagramGenerationResult,
     intent: AIGenerationIntent = result.intent,
     includeMessage = true,
   ) => {
@@ -101,7 +106,12 @@ export default function AIChatPanel({
     const history = messages
       .filter(({ tone }) => tone !== 'error')
       .slice(-12)
-      .map(({ role, content: messageContent }) => ({ role, content: messageContent }))
+      .map(({ role, content: messageContent, suggestions }) => ({
+        role,
+        content: suggestions?.length
+          ? `${messageContent}\n${suggestions.map((suggestion) => `- ${suggestion}`).join('\n')}`
+          : messageContent,
+      }))
     setDraft('')
     setStreamStage('thinking')
     addMessage({ role: 'user', content })
@@ -109,7 +119,7 @@ export default function AIChatPanel({
     const controller = new AbortController()
     requestRef.current = controller
     try {
-      const result = await generateAIDiagram(
+      const result = await generateAIResponse(
         content,
         currentDiagram,
         history,
@@ -117,6 +127,15 @@ export default function AIChatPanel({
         setStreamStage,
       )
       if (controller.signal.aborted) return
+      if (result.intent === 'conversation') {
+        addMessage(
+          { role: 'assistant', content: result.message },
+          undefined,
+          undefined,
+          result.suggestions,
+        )
+        return
+      }
       const hasCurrentDiagram = (
         currentDiagram.tables.length > 0
         || currentDiagram.relations.length > 0
@@ -193,8 +212,8 @@ export default function AIChatPanel({
       <div className="ai-chat-messages" aria-live="polite">
         {messages.length === 0 && (
           <div className="ai-chat-welcome">
-            <h3>What would you like to change?</h3>
-            <p>I can create a new ERD, update the current one, or remove tables and their relations.</p>
+            <h3>What would you like to work on?</h3>
+            <p>I can discuss your ERD, suggest improvements, plan changes, or create and update it.</p>
             <div className="ai-chat-suggestions">
               {promptExamples.map((example) => (
                 <button key={example} type="button" onClick={() => setDraft(example)}>
@@ -214,7 +233,22 @@ export default function AIChatPanel({
                 <img className="ai-chat-message-icon" src={robotIcon} alt="" aria-hidden="true" />
               )}
               <div className="ai-chat-message-content">
-                <p>{message.content}</p>
+                {message.role === 'assistant' && !message.tone ? (
+                  <Suspense fallback={<p>{message.content}</p>}>
+                    <div className="ai-chat-markdown">
+                      <ReactMarkdown>{message.content}</ReactMarkdown>
+                    </div>
+                  </Suspense>
+                ) : (
+                  <p>{message.content}</p>
+                )}
+                {message.suggestions && message.suggestions.length > 0 && (
+                  <ul className="ai-chat-message-suggestions" aria-label="Suggestions">
+                    {message.suggestions.map((suggestion, index) => (
+                      <li key={`${index}-${suggestion}`}>{suggestion}</li>
+                    ))}
+                  </ul>
+                )}
                 {message.explanationSteps && message.explanationSteps.length > 0 && (
                   <section className="ai-chat-explanation" aria-label="Why this change">
                     <strong>Summary:</strong>
@@ -234,8 +268,12 @@ export default function AIChatPanel({
             <span className="ai-chat-progress-spinner" aria-hidden="true" />
             <div className="ai-chat-progress-copy">
               <p>{streamStage === 'thinking'
-                ? 'Thinking…'
-                : `${streamStage[0]?.toUpperCase()}${streamStage.slice(1)} diagram…`}
+                  ? 'Thinking…'
+                  : streamStage === 'generating'
+                    ? 'Generating response…'
+                    : streamStage === 'validating'
+                      ? 'Validating response…'
+                      : 'Reasoning…'}
               </p>
               <div className="ai-chat-progress-stages" aria-hidden="true">
                 {progressStages.map((stage, index) => (
@@ -286,7 +324,7 @@ export default function AIChatPanel({
           aria-label="Message AI"
           rows={3}
           maxLength={4000}
-          placeholder="Ask a follow-up or describe an ERD change..."
+          placeholder="Ask a question, plan improvements, or describe an ERD change..."
           value={draft}
           disabled={loading || !!pendingReplacement}
           onChange={(event) => setDraft(event.target.value)}

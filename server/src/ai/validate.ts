@@ -1,5 +1,9 @@
 import { z } from 'zod'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 const identifierSchema = z.string().min(1).max(64).regex(/^[A-Za-z][A-Za-z0-9_]*$/)
 const scalarTypeNames = new Set([
   'String',
@@ -47,12 +51,23 @@ const diagramSchema = z.object({
   enums: z.array(enumSchema).max(15).default([]),
 }).strict()
 
-const responseSchema = diagramSchema.extend({
+const conversationResponseSchema = z.object({
+  intent: z.literal('conversation'),
+  message: z.string().trim().min(1).max(4000),
+  suggestions: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
+}).strict()
+
+const diagramResponseSchema = diagramSchema.extend({
   intent: z.enum(['replace', 'update']),
   removeTables: z.array(z.string().trim().min(1).max(128)).max(100).default([]),
   message: z.string().trim().min(1).max(1200).default('Updated the diagram.'),
   explanationSteps: z.array(z.string().trim().min(1).max(240)).min(1).max(3),
 }).strict()
+
+const responseSchema = z.discriminatedUnion('intent', [
+  conversationResponseSchema,
+  diagramResponseSchema,
+])
 
 const conversationMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -89,32 +104,36 @@ export const aiDiagramContextSchema = z.object({
 
 export type AIGeneratedDiagram = z.infer<typeof diagramSchema>
 export type AIDiagramContext = z.infer<typeof aiDiagramContextSchema>
-export type AIGenerationResult = {
-  intent: z.infer<typeof responseSchema>['intent']
+export type AIConversationResult = z.infer<typeof conversationResponseSchema>
+export type AIDiagramGenerationResult = {
+  intent: z.infer<typeof diagramResponseSchema>['intent']
   diagram: AIGeneratedDiagram
   removeTables: string[]
   message: string
   explanationSteps: string[]
 }
+export type AIGenerationResult = AIConversationResult | AIDiagramGenerationResult
 export type AIConversationMessage = z.infer<typeof conversationMessageSchema>
 
-export class InvalidAIOutputError extends Error {
+export class InvalidAIResponseError extends Error {
   constructor(readonly reason: string) {
-    super('The AI model returned an invalid diagram.')
-    this.name = 'InvalidAIOutputError'
+    super('The AI model returned an invalid response.')
+    this.name = 'InvalidAIResponseError'
   }
 }
 
-export function validateAIGenerationResult(value: unknown): AIGenerationResult {
+export function validateAIResponse(value: unknown): AIGenerationResult {
   const parsed = responseSchema.safeParse(value)
   if (!parsed.success) {
     const issues = parsed.error.issues.map(({ path, message }) => `${path.join('.') || 'diagram'}: ${message}`)
-    throw new InvalidAIOutputError(issues.join('; '))
+    throw new InvalidAIResponseError(issues.join('; '))
   }
+
+  if (parsed.data.intent === 'conversation') return parsed.data
 
   const { intent, removeTables, message, explanationSteps, ...diagram } = parsed.data
   if (diagram.tables.length === 0 && (intent === 'replace' || removeTables.length === 0)) {
-    throw new InvalidAIOutputError('The result must contain tables unless it explicitly removes existing tables.')
+    throw new InvalidAIResponseError('The result must contain tables unless it explicitly removes existing tables.')
   }
   const tableNames = new Set<string>()
   const enumNames = new Map<string, string>()
@@ -123,7 +142,7 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
   for (const table of diagram.tables) {
     const normalizedName = table.name.toLowerCase()
     if (tableNamesByLowercase.has(normalizedName)) {
-      throw new InvalidAIOutputError('Duplicate table names.')
+      throw new InvalidAIResponseError('Duplicate table names.')
     }
     tableNamesByLowercase.add(normalizedName)
     tableNames.add(table.name)
@@ -132,7 +151,7 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
     for (const field of table.fields) {
       const normalizedFieldName = field.name.toLowerCase()
       if (fieldNames.has(normalizedFieldName)) {
-        throw new InvalidAIOutputError('Duplicate field names in a table.')
+        throw new InvalidAIResponseError('Duplicate field names in a table.')
       }
       fieldNames.add(normalizedFieldName)
     }
@@ -145,13 +164,13 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
       || tableNamesByLowercase.has(normalizedName)
       || scalarTypeNamesLowercase.has(normalizedName)
     ) {
-      throw new InvalidAIOutputError('Duplicate or reserved enum name.')
+      throw new InvalidAIResponseError('Duplicate or reserved enum name.')
     }
     enumNames.set(normalizedName, enumDefinition.name)
     const values = new Set<string>()
     for (const value of enumDefinition.values) {
       if (values.has(value.toLowerCase())) {
-        throw new InvalidAIOutputError('Duplicate values in an enum.')
+        throw new InvalidAIResponseError('Duplicate values in an enum.')
       }
       values.add(value.toLowerCase())
     }
@@ -163,7 +182,7 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
         !scalarTypeNames.has(field.type)
         && !enumNames.has(field.type.toLowerCase())
       ) {
-        throw new InvalidAIOutputError('Unsupported field type or undeclared enum reference.')
+        throw new InvalidAIResponseError('Unsupported field type or undeclared enum reference.')
       }
     }
   }
@@ -175,11 +194,11 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
       || !tableNames.has(relation.to)
       || relation.from === relation.to
     ) {
-      throw new InvalidAIOutputError('A relation refers to an unknown table or itself.')
+      throw new InvalidAIResponseError('A relation refers to an unknown table or itself.')
     }
     const pair = [relation.from.toLowerCase(), relation.to.toLowerCase()].sort().join(':')
     if (relationPairs.has(pair)) {
-      throw new InvalidAIOutputError('Duplicate relations between a table pair.')
+      throw new InvalidAIResponseError('Duplicate relations between a table pair.')
     }
     relationPairs.add(pair)
   }
@@ -220,4 +239,65 @@ export function validateAIGenerationResult(value: unknown): AIGenerationResult {
     message,
     explanationSteps,
   }
+}
+
+export function normalizeConversationResponse(content: string): AIConversationResult {
+  const trimmedContent = content.trim()
+  if (!trimmedContent) throw new InvalidAIResponseError('The provider returned an empty response.')
+
+  const fencedContent = trimmedContent.match(/```(?:json|markdown|text)?\s*([\s\S]*?)\s*```/i)?.[1]?.trim()
+  let value: unknown
+  try {
+    value = JSON.parse(fencedContent ?? trimmedContent) as unknown
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return createConversationResponse(fencedContent ?? trimmedContent, [])
+    }
+    throw new InvalidAIResponseError('The provider response could not be parsed.')
+  }
+
+  try {
+    const result = validateAIResponse(value)
+    if (result.intent === 'conversation') return result
+    return createConversationResponse(
+      'Here are some considerations based on your diagram. I did not change it.',
+      result.explanationSteps,
+    )
+  } catch (error) {
+    if (!(error instanceof InvalidAIResponseError)) throw error
+  }
+
+  const record = isRecord(value) ? value : null
+  const diagramIntent = record?.intent === 'replace' || record?.intent === 'update'
+  const message = diagramIntent
+    ? 'Here are some considerations based on your diagram. I did not change it.'
+    : typeof record?.message === 'string'
+      ? record.message
+      : typeof record?.response === 'string'
+        ? record.response
+        : fencedContent ?? trimmedContent
+  const sourceSuggestions = Array.isArray(record?.suggestions)
+    ? record.suggestions
+    : Array.isArray(record?.explanationSteps)
+      ? record.explanationSteps
+      : []
+  const suggestions = sourceSuggestions
+    .filter((suggestion): suggestion is string => (
+      typeof suggestion === 'string' && suggestion.trim().length > 0 && suggestion.length <= 300
+    ))
+    .slice(0, 8)
+
+  return createConversationResponse(message, suggestions)
+}
+
+function createConversationResponse(message: string, suggestions: string[]): AIConversationResult {
+  const parsed = conversationResponseSchema.safeParse({
+    intent: 'conversation',
+    message,
+    suggestions,
+  })
+  if (!parsed.success) {
+    throw new InvalidAIResponseError('The provider returned a conversation response outside the allowed limits.')
+  }
+  return parsed.data
 }

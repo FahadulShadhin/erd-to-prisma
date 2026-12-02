@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1220" viewBox="0 0 2000 1220" role="img" aria-labelledby="title description">
   <title id="title">AI ERD generation request and response flow</title>
-  <desc id="description">Detailed sequence from a guest or signed-in user prompt through the browser API client, Express request validation, prompt construction, model provider streaming, strict output validation, SSE response, deterministic canvas layout, and Prisma generation.</desc>
+  <desc id="description">Detailed sequence from a guest or signed-in user prompt through the browser API client, Express request validation, prompt construction, model provider streaming, strict response validation, SSE response, and either a chat-only conversation reply or deterministic canvas layout for diagram results.</desc>
   <defs>
     <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
       <path d="M0 0L10 5L0 10Z" fill="#2874c8"/>
@@ -37,7 +37,7 @@
 
   <rect width="2000" height="1220" fill="#ffffff"/>
   <text class="title" x="60" y="66">AI ERD generation — detailed request and response flow</text>
-  <text class="subtitle" x="60" y="101">The provider returns logical JSON; trusted application code validates, merges, and lays out the canvas.</text>
+  <text class="subtitle" x="60" y="101">The provider returns a conversation reply or ERD JSON; only validated ERD results reach the canvas.</text>
   <g transform="translate(1410 92)">
     <path d="M0 0H42" class="arrow-blue"/>
     <text class="small" x="52" y="5">request / model input</text>
@@ -68,14 +68,14 @@
   <rect class="card-green" x="95" y="690" width="430" height="92" rx="13"/>
   <circle cx="119" cy="714" r="13" fill="#24836b"/>
   <text class="step" x="115" y="718">7</text>
-  <text class="card-title" x="143" y="719">Apply generated diagram</text>
-  <text class="card-copy" x="117" y="752">Merge updates or confirm replacement</text>
+  <text class="card-title" x="143" y="719">Handle validated result</text>
+  <text class="card-copy" x="117" y="752">Conversation stays in chat; diagrams apply</text>
 
   <rect class="card" x="95" y="825" width="430" height="92" rx="13"/>
   <circle cx="119" cy="849" r="13" fill="#24836b"/>
   <text class="step" x="115" y="853">8</text>
   <text class="card-title" x="143" y="854">Deterministic canvas mapping</text>
-  <text class="card-copy" x="117" y="887">Place nodes · assign relation handles</text>
+  <text class="card-copy" x="117" y="887">Diagram only · place nodes · assign relation handles</text>
 
   <rect class="card" x="95" y="970" width="205" height="88" rx="13"/>
   <text class="card-title" x="116" y="1005">React Flow</text>
@@ -150,8 +150,8 @@
 
   <rect x="1440" y="655" width="460" height="118" rx="13" fill="#ffffff" stroke="#90c9ad" stroke-width="1.5"/>
   <text class="card-title" x="1462" y="690">Model output is untrusted</text>
-  <text class="card-copy" x="1462" y="718">Logical ERD JSON only; application code</text>
-  <text class="card-copy" x="1462" y="742">validates it before any canvas mutation.</text>
+  <text class="card-copy" x="1462" y="718">Conversation or ERD JSON; strict parsing</text>
+  <text class="card-copy" x="1462" y="742">Only validated ERDs change the canvas.</text>
 
   <rect x="1440" y="820" width="460" height="118" rx="13" fill="#ffffff" stroke="#cbd6e2" stroke-width="1.5"/>
   <text class="card-title" x="1462" y="855">No model-controlled geometry</text>

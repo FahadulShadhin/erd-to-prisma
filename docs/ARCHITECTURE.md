@@ -20,7 +20,8 @@ App
        -> AI generation API
             -> configured OpenAI-compatible provider (Hugging Face code default;
                current demo uses local LM Studio with gpt-oss-20b)
-            -> validated ERD JSON appended through the existing canvas state
+            -> validated discussion reply shown in chat, or ERD JSON applied
+               through the existing canvas state
        -> generatePrismaSchema(nodes, edges, enums)
        -> PrismaModal
             -> copy/download schema.prisma

@@ -39,12 +39,20 @@ export interface AIConversationMessage {
 
 export type AIStreamStage = 'thinking' | 'reasoning' | 'generating' | 'validating'
 
-export interface AIGenerationResult {
+export interface AIConversationResult {
+  intent: 'conversation'
+  message: string
+  suggestions: string[]
+}
+
+export interface AIDiagramGenerationResult {
   intent: AIGenerationIntent
   diagram: AIGeneratedDiagram
   removeTables: string[]
   message: string
   explanationSteps?: string[]
 }
+
+export type AIGenerationResult = AIConversationResult | AIDiagramGenerationResult
 
 export type UpdateFieldFn = (index: number, key: keyof Field, value: Field[keyof Field]) => void;

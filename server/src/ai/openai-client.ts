@@ -1,9 +1,14 @@
 import OpenAI from 'openai'
 import { aiProviderConfig } from '../config.js'
-import { buildDiagramPrompt } from './prompt.js'
 import {
-  InvalidAIOutputError,
-  validateAIGenerationResult,
+  buildConversationPrompt,
+  buildDiagramPrompt,
+  isDiscussionRequest,
+} from './prompt.js'
+import {
+  InvalidAIResponseError,
+  normalizeConversationResponse,
+  validateAIResponse,
   type AIDiagramContext,
   type AIConversationMessage,
   type AIGenerationResult,
@@ -33,7 +38,7 @@ function hasReasoningContent(delta: unknown): boolean {
   })
 }
 
-export async function generateDiagram(
+export async function generateAIResponse(
   prompt: string,
   currentDiagram: AIDiagramContext,
   history: AIConversationMessage[] = [],
@@ -51,18 +56,29 @@ export async function generateDiagram(
     maxRetries: 1,
   })
 
+  const discussionRequest = isDiscussionRequest(prompt)
   let content = ''
   try {
     onStage?.('thinking')
     const stream = await client.chat.completions.create({
       model: aiProviderConfig.model,
       messages: [
-        { role: 'system', content: 'You generate valid, practical relational database diagrams as JSON.' },
-        { role: 'user', content: buildDiagramPrompt(prompt, currentDiagram, history) },
+        {
+          role: 'system',
+          content: discussionRequest
+            ? 'You are a database design assistant. The user wants discussion, not a canvas edit. Reply concisely in plain text or Markdown and never claim to have changed the diagram.'
+            : 'You generate valid, practical relational database diagrams as JSON.',
+        },
+        {
+          role: 'user',
+          content: discussionRequest
+            ? buildConversationPrompt(prompt, currentDiagram, history)
+            : buildDiagramPrompt(prompt, currentDiagram, history),
+        },
       ],
       response_format: { type: 'text' },
       temperature: 0.2,
-      max_tokens: 5000,
+      max_tokens: discussionRequest ? 1200 : 5000,
       stream: true,
     }, { signal })
     let hasStartedGenerating = false
@@ -84,22 +100,23 @@ export async function generateDiagram(
     }
   } catch (error) {
     if (signal?.aborted) throw error
-    console.error('Error generating diagram from AI provider:', error)
+    console.error('Error generating AI response from provider:', error)
     if (error instanceof OpenAI.APIError && error.status === 429) {
       throw new AIProviderError('The AI provider is busy or its available credits are exhausted. Try again later.', 503)
     }
     throw new AIProviderError('The AI provider could not complete the request. Try again later.', 502)
   }
 
-  if (!content.trim()) throw new InvalidAIOutputError('The provider returned an empty response.')
+  if (!content.trim()) throw new InvalidAIResponseError('The provider returned an empty response.')
   try {
     onStage?.('validating')
     const trimmedContent = content.trim()
+    if (discussionRequest) return normalizeConversationResponse(trimmedContent)
     const fencedJson = trimmedContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/i)?.[1]
-    return validateAIGenerationResult(JSON.parse(fencedJson ?? trimmedContent) as unknown)
+    return validateAIResponse(JSON.parse(fencedJson ?? trimmedContent) as unknown)
   } catch (error) {
-    if (error instanceof InvalidAIOutputError) throw error
-    throw new InvalidAIOutputError(
+    if (error instanceof InvalidAIResponseError) throw error
+    throw new InvalidAIResponseError(
       error instanceof SyntaxError
         ? 'The provider response was not valid JSON.'
         : 'The provider response could not be parsed.'
