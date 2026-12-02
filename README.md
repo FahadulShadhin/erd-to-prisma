@@ -12,9 +12,8 @@
 
 Design a relational data model visually, then turn it into a Prisma schema.
 
-![ERD to Prisma editor](public/Screenshot%202026-11-29%20at%202.55.27 AM.png)
-![Prisma schema](public/Screenshot%202026-11-29%20at%202.55.52 AM.png)
-![ai chat](public/Screenshot%202026-12-02%20at%208.16.58 PM.png)
+![ERD design](public/Screenshot%202026-12-02%20at%208.16.58 PM.png)
+![Prisma schema](public/Screenshot%202026-12-02%20at%208.37.55 PM.png)
 
 ## Project overview
 
