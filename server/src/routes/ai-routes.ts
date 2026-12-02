@@ -18,7 +18,7 @@ const generateRequestSchema = z.object({
 
 const aiRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 5,
+  limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (request) => request.user

@@ -1,5 +1,14 @@
 import type { AIConversationMessage, AIDiagramContext } from './validate.js'
 
+export const DATABASE_DESIGN_GUIDANCE = `Apply these database-design principles to both advice and generated diagrams:
+- Derive the model from the stated domain rules and ERD. Separate known facts from assumptions; do not invent requirements or present generic checklist items as findings.
+- Avoid repeating groups and unnecessary duplication of facts. Normalize data when it improves consistency, but do not split attributes into extra tables without a clear domain or integrity reason.
+- Choose keys, nullability, and uniqueness constraints from the stated rules. Use composite uniqueness for association records only when duplicate combinations are invalid.
+- Represent relationships with correct cardinality and optionality. For many-to-many associations, create a named junction table in the tables array and connect each endpoint to it with a one-to-many relation. Relation objects may contain only type, from, and to; type must be exactly one-to-one or one-to-many. Never emit many-to-many relation types, a through property, or other relation keys.
+- Recommend indexes only when supported by expected filtering, sorting, joins, or workload; avoid blanket indexing advice.
+- This app generates Prisma relation fields and foreign-key scalar fields from ERD relationships. Never recommend adding duplicate foreign-key fields for an existing edge.
+- Avoid database-vendor-specific features unless the target database is known. Make assumptions explicit and keep recommendations relevant and actionable.`
+
 const discussionSignalPattern = /\b(?:suggestions?|recommendations?|improvements?|improve|review|feedback|advice|ideas?|brainstorm|discuss|explain|plan|planning|thoughts?|opinions?|compare|pros|cons|why|how|what|which|should|could|would|hello|hi|hey|thanks)\b/i
 const diagramActionPatterns = [
   /^\s*(?:(?:please|can you|could you|would you)\s+){0,2}(?:add|create|delete|remove|update|edit|change|replace|rename|implement|apply|generate|build)\b/i,
@@ -84,7 +93,7 @@ Requirements:
 - Set every field's pk, fk, nullable, unique, and index values to booleans. Use fk=false for fields; relations are represented separately and the app derives relation foreign keys.
 - For updates, preserve existing index values unless explicitly changed. Set index=true when the user asks to add an index to a field.
 - Do not add scalar foreign-key fields for relationships in the relations array.
-- Relations point from the one side to the many side for one-to-many; use one-to-one when appropriate. Do not include self-relations or multiple relations between the same pair of tables.
+- Relation objects must contain exactly type, from, and to. The only allowed types are one-to-one and one-to-many; for one-to-many, from is the one side and to is the many side. Never emit many-to-many or through. Represent each many-to-many association with a junction table in tables and two one-to-many relations, one from each endpoint to the junction table. Do not include self-relations or multiple relations between the same pair of tables.
 - Include enums only when appropriate, and use valid identifiers for enum names and values.
 - Do not add relation-object fields; relations are represented by the separate relations array.
 - For "update", include the current diagram's unchanged items in the response; do not omit them.

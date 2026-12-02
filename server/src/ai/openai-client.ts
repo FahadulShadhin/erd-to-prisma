@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { aiProviderConfig } from '../config.js'
 import {
+  DATABASE_DESIGN_GUIDANCE,
   buildConversationPrompt,
   buildDiagramPrompt,
   isDiscussionRequest,
@@ -66,8 +67,8 @@ export async function generateAIResponse(
         {
           role: 'system',
           content: discussionRequest
-            ? 'You are a database design assistant. The user wants discussion, not a canvas edit. Reply concisely in plain text or Markdown and never claim to have changed the diagram.'
-            : 'You generate valid, practical relational database diagrams as JSON.',
+            ? `You are a database design assistant. The user wants discussion, not a canvas edit. Reply concisely in plain text or Markdown and never claim to have changed the diagram.\n\n${DATABASE_DESIGN_GUIDANCE}`
+            : `You generate valid, practical relational database diagrams as JSON.\n\n${DATABASE_DESIGN_GUIDANCE}`,
         },
         {
           role: 'user',
