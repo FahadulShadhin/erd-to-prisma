@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import { generateAIResponse } from '../services/ai-api'
 import { validatePrismaSchema } from '../services/prisma-validation-api'
-import { generatePrismaSchemaFromAIDiagram, formatStreamedContent, getStreamDesignStatus } from '../utils/aiDiagram'
+import { diffAIDiagrams, formatStreamedContent, generatePrismaSchemaFromAIDiagram, getStreamDesignStatus } from '../utils/aiDiagram'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
@@ -40,7 +40,7 @@ function getProgressSteps(
   generatedSummary: string | null,
 ): ProgressStep[] {
   const commonSteps: ProgressStep[] = [
-    { id: 'documentation_lookup', label: 'Checking relevant database documentation' },
+    { id: 'documentation_lookup', label: 'Checking relevant docs' },
     {
       id: 'current_diagram_check',
       label: `Reviewing current ERD (${tableCount} tables, ${relationCount} relationships)`,
@@ -60,8 +60,8 @@ function getProgressSteps(
       ...commonSteps,
       { id: 'diagram_generation', label: generatedSummary ?? 'Designing tables and relationships' },
       { id: 'diagram_validation', label: 'Validating generated ERD' },
-      { id: 'prisma_generation', label: 'Generating Prisma schema' },
-      { id: 'prisma_validation', label: 'Validating Prisma schema' },
+      // { id: 'prisma_generation', label: 'Generating Prisma schema' },
+      // { id: 'prisma_validation', label: 'Validating Prisma schema' },
     ]
   }
 
@@ -140,6 +140,7 @@ export default function AIChatPanel({
   const [generatedSummary, setGeneratedSummary] = useState<string | null>(null)
   const [streamedContentLength, setStreamedContentLength] = useState(0)
   const [streamedContent, setStreamedContent] = useState('')
+  const [designChanges, setDesignChanges] = useState<string | null>(null)
   const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -215,6 +216,7 @@ export default function AIChatPanel({
     setGeneratedSummary(null)
     setStreamedContentLength(0)
     setStreamedContent('')
+    setDesignChanges(null)
     addMessage({ role: 'user', content })
     setLoading(true)
     const controller = new AbortController()
@@ -255,6 +257,8 @@ export default function AIChatPanel({
         return
       }
       setStreamMode('diagram')
+      const designChangeText = diffAIDiagrams(currentDiagram, result.diagram)
+      setDesignChanges(designChangeText || null)
       const tableCount = result.diagram.tables.length
       const relationCount = result.diagram.relations.length
       setGeneratedSummary(
@@ -357,7 +361,7 @@ export default function AIChatPanel({
   const streamedTokens = streamedContentLength > 0 ? Math.max(1, Math.round(streamedContentLength / 4)) : 0
   const designPreview = designSubSteps && streamedContent.trim().length > 0
     ? formatStreamedContent(streamedContent, streamStage)
-    : ''
+    : designChanges ?? ''
   const designStatusHint = designSubSteps
     ? (streamStage === 'diagram_generation'
       ? getStreamDesignStatus(streamedContent)

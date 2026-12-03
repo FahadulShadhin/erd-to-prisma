@@ -1075,8 +1075,10 @@ html, body, #root {
 .ai-chat-progress-status {
   margin: 8px 0 0;
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
+  font-weight: 500;
+  color: var(--color-accent);
 }
 
 .ai-chat-progress-status-dots {

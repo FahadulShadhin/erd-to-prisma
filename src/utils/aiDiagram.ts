@@ -206,3 +206,60 @@ export function getStreamDesignStatus(content: string): string {
   }
   return 'Designing tables and relationships'
 }
+
+export function diffAIDiagrams(
+  current: AIGeneratedDiagram,
+  next: AIGeneratedDiagram,
+): string {
+  const lines: string[] = []
+  const currentTables = new Map(current.tables.map((table) => [table.name, table]))
+  const nextTables = new Map(next.tables.map((table) => [table.name, table]))
+
+  const addedTables = next.tables.filter((table) => !currentTables.has(table.name))
+  if (addedTables.length > 0) {
+    lines.push('New tables:')
+    for (const table of addedTables) lines.push(`+ Added table: ${table.name}`)
+  }
+
+  const removedTables = current.tables.filter((table) => !nextTables.has(table.name))
+  if (removedTables.length > 0) {
+    lines.push('Removed tables:')
+    for (const table of removedTables) lines.push(`- Removed table: ${table.name}`)
+  }
+
+  for (const table of next.tables) {
+    if (!currentTables.has(table.name)) continue
+    const previousFields = new Map(currentTables.get(table.name)?.fields.map((field) => [field.name, field]) ?? [])
+    const addedFields = table.fields.filter((field) => !previousFields.has(field.name))
+    const changedFields = table.fields.filter((field) => {
+      const previous = previousFields.get(field.name)
+      if (!previous) return false
+      return (
+        previous.type !== field.type
+        || previous.pk !== field.pk
+        || previous.fk !== field.fk
+        || previous.nullable !== field.nullable
+        || previous.unique !== field.unique
+        || (previous.index ?? false) !== (field.index ?? false)
+      )
+    })
+    if (addedFields.length > 0) lines.push(`+ Added fields to ${table.name}: ${addedFields.map((field) => field.name).join(', ')}`)
+    if (changedFields.length > 0) lines.push(`~ Updated fields in ${table.name}: ${changedFields.map((field) => field.name).join(', ')}`)
+  }
+
+  const currentRelations = new Set(current.relations.map((relation) => `${relation.from}->${relation.to}`))
+  const addedRelations = next.relations.filter((relation) => !currentRelations.has(`${relation.from}->${relation.to}`))
+  if (addedRelations.length > 0) {
+    lines.push('Added relationships:')
+    for (const relation of addedRelations) lines.push(`+ ${relation.from} -> ${relation.to} (${relation.type})`)
+  }
+
+  const addedEnums = next.enums.filter((enumDefinition) => !current.enums.some((candidate) => candidate.name === enumDefinition.name))
+  if (addedEnums.length > 0) {
+    lines.push('Added enums:')
+    for (const enumDefinition of addedEnums) lines.push(`+ ${enumDefinition.name}: ${enumDefinition.values.join(', ')}`)
+  }
+
+  if (lines.length === 0) return ''
+  return lines.join('\n')
+}
