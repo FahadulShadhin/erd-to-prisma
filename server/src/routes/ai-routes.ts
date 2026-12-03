@@ -3,7 +3,12 @@ import { Router, type Request, type Response } from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { aiProviderConfig, config } from '../config.js'
-import { AIProviderError, generateAIResponse, type AIStreamStage } from '../ai/openai-client.js'
+import {
+  AIProviderError,
+  generateAIResponse,
+  type AIProgressMode,
+  type AIStreamStage,
+} from '../ai/openai-client.js'
 import {
   aiConversationHistorySchema,
   aiDiagramContextSchema,
@@ -113,6 +118,13 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
   const sendEvent = (event: {
     type: 'stage'
     stage: AIStreamStage
+    mode: AIProgressMode
+  } | {
+    type: 'progress'
+    stage: AIStreamStage
+    mode: AIProgressMode
+    contentLength: number
+    content: string
   } | {
     type: 'result'
     result: Awaited<ReturnType<typeof generateAIResponse>>
@@ -131,7 +143,8 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
       parsed.data.currentDiagram ?? { tables: [], relations: [], enums: [] },
       parsed.data.history ?? [],
       abortController.signal,
-      (stage) => sendEvent({ type: 'stage', stage }),
+      (stage, mode) => sendEvent({ type: 'stage', stage, mode }),
+      (stage, mode, contentLength, content) => sendEvent({ type: 'progress', stage, mode, contentLength, content }),
     )
     sendEvent({ type: 'result', result })
     response.end()

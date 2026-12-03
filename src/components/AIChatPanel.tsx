@@ -5,11 +5,12 @@ import type {
   AIDiagramGenerationResult,
   AIGenerationIntent,
   AIQualityFinding,
+  AIProgressMode,
   AIStreamStage,
 } from '../types'
 import { generateAIResponse } from '../services/ai-api'
 import { validatePrismaSchema } from '../services/prisma-validation-api'
-import { generatePrismaSchemaFromAIDiagram } from '../utils/aiDiagram'
+import { diffAIDiagrams, formatStreamedContent, generatePrismaSchemaFromAIDiagram, getStreamDesignStatus } from '../utils/aiDiagram'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
@@ -17,8 +18,6 @@ import sendIcon from '../assets/send.svg'
 import ChatMessageIcon from './ChatMessageIcon'
 
 const ReactMarkdown = lazy(() => import('react-markdown'))
-
-const progressStages = ['Thinking', 'Reasoning', 'Generating', 'Validating'] as const
 
 const promptExamples = [
   'Create a school ERD with students, teachers, courses, and enrollments.',
@@ -28,6 +27,77 @@ const promptExamples = [
 ]
 
 const minComposerHeight = 72
+
+type ProgressStep = {
+  id: AIStreamStage
+  label: string
+}
+
+function getProgressSteps(
+  mode: AIProgressMode | null,
+  tableCount: number,
+  relationCount: number,
+  generatedSummary: string | null,
+): ProgressStep[] {
+  const commonSteps: ProgressStep[] = [
+    { id: 'documentation_lookup', label: 'Checking relevant docs' },
+    {
+      id: 'current_diagram_check',
+      label: `Reviewing current ERD (${tableCount} tables, ${relationCount} relationships)`,
+    },
+  ]
+
+  if (mode === 'conversation') {
+    return [
+      ...commonSteps,
+      { id: 'conversation_generation', label: 'Preparing database design response' },
+      { id: 'conversation_validation', label: 'Checking response format' },
+    ]
+  }
+
+  if (mode === 'diagram') {
+    return [
+      ...commonSteps,
+      { id: 'diagram_generation', label: generatedSummary ?? 'Designing tables and relationships' },
+      { id: 'diagram_validation', label: 'Validating generated ERD' },
+      // { id: 'prisma_generation', label: 'Generating Prisma schema' },
+      // { id: 'prisma_validation', label: 'Validating Prisma schema' },
+    ]
+  }
+
+  return commonSteps.slice(0, 1)
+}
+
+type DesignSubStep = {
+  id: string
+  label: string
+  status: 'active' | 'complete' | 'pending'
+}
+
+function getDesignSubSteps(
+  stage: AIStreamStage,
+  streamedContentLength: number,
+): DesignSubStep[] | null {
+  if (stage !== 'diagram_generation' && stage !== 'conversation_generation') return null
+  const waitingLabel = stage === 'diagram_generation'
+    ? 'Waiting for initial design draft'
+    : 'Preparing the database design response'
+  const generatingLabel = stage === 'diagram_generation'
+    ? 'Designing tables and relationships'
+    : 'Drafting the database design response'
+  return [
+    {
+      id: `${stage}-waiting`,
+      label: waitingLabel,
+      status: streamedContentLength > 0 ? 'complete' : 'active',
+    },
+    {
+      id: `${stage}-generating`,
+      label: generatingLabel,
+      status: streamedContentLength > 0 ? 'active' : 'pending',
+    },
+  ]
+}
 
 function getMaxComposerHeight(panel: HTMLElement | null): number {
   const panelHeight = panel?.clientHeight ?? window.innerHeight
@@ -65,18 +135,24 @@ export default function AIChatPanel({
   const [draft, setDraft] = useState('')
   const [composerHeight, setComposerHeight] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
-  const [streamStage, setStreamStage] = useState<AIStreamStage>('thinking')
+  const [streamMode, setStreamMode] = useState<AIProgressMode | null>(null)
+  const [streamStage, setStreamStage] = useState<AIStreamStage>('documentation_lookup')
+  const [generatedSummary, setGeneratedSummary] = useState<string | null>(null)
+  const [streamedContentLength, setStreamedContentLength] = useState(0)
+  const [streamedContent, setStreamedContent] = useState('')
+  const [designChanges, setDesignChanges] = useState<string | null>(null)
   const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const composerResizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
   const requestRef = useRef<AbortController | null>(null)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const designPreviewRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => () => requestRef.current?.abort(), [])
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [loading, messages, pendingReplacement])
+    messagesEndRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth', block: 'end' })
+  }, [loading, messages, pendingReplacement, streamedContent])
 
   const addMessage = (
     message: AIConversationMessage,
@@ -135,7 +211,12 @@ export default function AIChatPanel({
           : messageContent,
       }))
     setDraft('')
-    setStreamStage('thinking')
+    setStreamMode(null)
+    setStreamStage('documentation_lookup')
+    setGeneratedSummary(null)
+    setStreamedContentLength(0)
+    setStreamedContent('')
+    setDesignChanges(null)
     addMessage({ role: 'user', content })
     setLoading(true)
     const controller = new AbortController()
@@ -146,10 +227,26 @@ export default function AIChatPanel({
         currentDiagram,
         history,
         controller.signal,
-        setStreamStage,
+        (stage, mode) => {
+          setStreamMode(mode)
+          setStreamStage(stage)
+        },
+        (stage, mode, contentLength, content) => {
+          setStreamedContentLength(contentLength)
+          setStreamedContent(content)
+          if (
+            stage === 'diagram_generation'
+            || stage === 'conversation_generation'
+          ) {
+            setStreamMode(mode)
+            setStreamStage(stage)
+          }
+        },
       )
       if (controller.signal.aborted) return
       if (result.intent === 'conversation') {
+        setStreamMode('conversation')
+        setStreamStage('complete')
         addMessage(
           { role: 'assistant', content: result.message },
           undefined,
@@ -159,15 +256,26 @@ export default function AIChatPanel({
         )
         return
       }
-      setStreamStage('validating')
+      setStreamMode('diagram')
+      const designChangeText = diffAIDiagrams(currentDiagram, result.diagram)
+      setDesignChanges(designChangeText || null)
+      const tableCount = result.diagram.tables.length
+      const relationCount = result.diagram.relations.length
+      setGeneratedSummary(
+        `Prepared ${tableCount} table${tableCount === 1 ? '' : 's'} and ${relationCount} relationship${relationCount === 1 ? '' : 's'}`,
+      )
+      setStreamStage('prisma_generation')
+      const schema = generatePrismaSchemaFromAIDiagram(result.diagram)
+      setStreamStage('prisma_validation')
       const schemaValidation = await validatePrismaSchema(
-        generatePrismaSchemaFromAIDiagram(result.diagram),
+        schema,
         controller.signal,
       )
       if (controller.signal.aborted) return
       if (!schemaValidation.valid) {
         throw new Error(`Generated Prisma schema did not validate:\n${schemaValidation.errors.join('\n')}`)
       }
+      setStreamStage('complete')
       const hasCurrentDiagram = (
         currentDiagram.tables.length > 0
         || currentDiagram.relations.length > 0
@@ -243,9 +351,30 @@ export default function AIChatPanel({
     updateComposerHeight(nextHeight)
   }
 
-  const activeProgressIndex = progressStages.findIndex(
-    (stage) => stage.toLowerCase() === streamStage,
+  const progressSteps = getProgressSteps(
+    streamMode,
+    currentDiagram.tables.length,
+    currentDiagram.relations.length,
+    generatedSummary,
   )
+  const designSubSteps = getDesignSubSteps(streamStage, streamedContentLength)
+  const streamedTokens = streamedContentLength > 0 ? Math.max(1, Math.round(streamedContentLength / 4)) : 0
+  const designPreview = designSubSteps && streamedContent.trim().length > 0
+    ? formatStreamedContent(streamedContent, streamStage)
+    : designChanges ?? ''
+  const designStatusHint = designSubSteps
+    ? (streamStage === 'diagram_generation'
+      ? getStreamDesignStatus(streamedContent)
+      : designSubSteps.find((subStep) => subStep.status === 'active')?.label ?? designSubSteps[0].label)
+    : null
+  const activeProgressIndex = streamStage === 'complete'
+    ? progressSteps.length
+    : progressSteps.findIndex(({ id }) => id === streamStage)
+
+  useEffect(() => {
+    const node = designPreviewRef.current
+    if (designPreview && node) node.scrollTop = node.scrollHeight
+  }, [designPreview])
 
   return (
     <aside
@@ -351,28 +480,68 @@ export default function AIChatPanel({
           </div>
         ))}
         {loading && (
-          <div className="ai-chat-progress" role="status" aria-live="polite">
-            <span className="ai-chat-progress-spinner" aria-hidden="true" />
-            <div className="ai-chat-progress-copy">
-              <p>{streamStage === 'thinking'
-                  ? 'Thinking…'
-                  : streamStage === 'generating'
-                    ? 'Generating response…'
-                    : streamStage === 'validating'
-                      ? 'Validating Prisma schema…'
-                      : 'Reasoning…'}
-              </p>
-              <div className="ai-chat-progress-stages" aria-hidden="true">
-                {progressStages.map((stage, index) => (
-                  <span
-                    key={stage}
-                    className={index === activeProgressIndex ? 'is-active' : ''}
+          <div className="ai-chat-progress" role="status" aria-live="polite" aria-label="AI work progress">
+            <ol className="ai-chat-progress-list">
+              {progressSteps.map(({ id, label }, index) => {
+                const status = index < activeProgressIndex
+                  ? 'complete'
+                  : index === activeProgressIndex && streamStage !== 'complete'
+                    ? 'active'
+                    : 'pending'
+                const isDesignStep = (
+                  id === 'diagram_generation'
+                  || id === 'conversation_generation'
+                ) && streamStage === id
+                const isGenerating = isDesignStep
+                const displayLabel = isGenerating && streamedContentLength > 0
+                  ? `${label} (${streamedTokens} tokens)`
+                  : label
+                const subSteps = isDesignStep ? designSubSteps : null
+                return (
+                  <li
+                    key={id}
+                    className={`ai-chat-progress-step is-${status}`}
+                    aria-current={status === 'active' ? 'step' : undefined}
                   >
-                    {stage}
-                  </span>
-                ))}
-              </div>
-            </div>
+                    {subSteps ? (
+                      <ol className="ai-chat-progress-sublist">
+                        {subSteps.map((subStep) => (
+                          <li
+                            key={subStep.id}
+                            className={`ai-chat-progress-substep is-${subStep.status}`}
+                          >
+                            <span className={`ai-chat-progress-indicator is-${subStep.status}`} aria-hidden="true" />
+                            <span>{subStep.status === 'active' && streamedContentLength > 0 ? `${subStep.label} (${streamedTokens} tokens)` : subStep.label}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <>
+                        <span className={`ai-chat-progress-indicator is-${status}`} aria-hidden="true" />
+                        <span>{displayLabel}</span>
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+            {designStatusHint ? (
+              <p className="ai-chat-progress-status">
+                {designStatusHint}
+                <span className="ai-chat-progress-status-dots" aria-hidden="true">…</span>
+              </p>
+            ) : null}
+            {designPreview ? (
+              streamStage === 'conversation_generation' ? (
+                <div className="ai-chat-progress-content ai-chat-progress-markdown">
+                  <Suspense fallback={<p className="ai-chat-progress-fallback">{designPreview}</p>}>
+                    <ReactMarkdown>{designPreview}</ReactMarkdown>
+                  </Suspense>
+                </div>
+              ) : (
+                <pre ref={(node: HTMLElement | null) => { designPreviewRef.current = node }} className="ai-chat-progress-content">{designPreview}</pre>
+              )
+            ) : null}
           </div>
         )}
         {pendingReplacement && (

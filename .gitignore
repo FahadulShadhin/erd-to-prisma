@@ -28,3 +28,4 @@ server/dist
 *.sln
 *.sw?
 *_PLAN.md
+*-blog.md

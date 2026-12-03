@@ -181,8 +181,32 @@ export function generatePrismaSchema(
     }
   }
 
+  const getModelFieldIndex = (modelName: string, fieldName: string) =>
+    models[modelName].fields.findIndex((field) =>
+      field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fieldName.toLowerCase(),
+    )
+
+  const getModelFieldName = (modelName: string, fieldName: string) => {
+    const field = models[modelName].fields[getModelFieldIndex(modelName, fieldName)]
+    return field?.trimStart().split(/\s+/, 1)[0]
+  }
+
   const hasModelField = (modelName: string, fieldName: string) =>
-    models[modelName].fields.some((field) => field.trimStart().startsWith(`${fieldName} `))
+    getModelFieldName(modelName, fieldName) !== undefined
+
+  const ensureUniqueModelField = (modelName: string, fieldName: string, type: string) => {
+    const fieldIndex = getModelFieldIndex(modelName, fieldName)
+    if (fieldIndex === -1) {
+      models[modelName].fields.push(`  ${fieldName} ${type} @unique`)
+      return fieldName
+    }
+
+    const field = models[modelName].fields[fieldIndex]
+    if (field && !field.includes('@id') && !field.includes('@unique')) {
+      models[modelName].fields[fieldIndex] = `${field} @unique`
+    }
+    return getModelFieldName(modelName, fieldName) ?? fieldName
+  }
 
   // Process edges to generate relations
   for (const e of edges) {
@@ -224,7 +248,8 @@ export function generatePrismaSchema(
             models[tgtModel].constraints.push(fkIndexLine)
           }
         }
-        models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${fkName}], references: [${srcPkName}])`)
+        const relationForeignKeyName = getModelFieldName(tgtModel, fkName) ?? fkName
+        models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
         models[srcModel].relationFields.push(`  ${pluralizeRelationName(getNodeName(tgt))} ${tgtModel}[]`)
       }
     } else if (relationType === 'one-to-one') {
@@ -234,8 +259,8 @@ export function generatePrismaSchema(
       const srcPkType = toPrismaType(srcPk?.type ?? 'Int')
 
       const fkName = `${getNodeName(src)}_id`
-      models[tgtModel].fields.push(`  ${fkName} ${srcPkType} @unique`)
-      models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${fkName}], references: [${srcPkName}])`)
+      const relationForeignKeyName = ensureUniqueModelField(tgtModel, fkName, srcPkType)
+      models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
       models[srcModel].relationFields.push(`  ${getNodeName(tgt)} ${tgtModel}?`)
     } else if (relationType === 'many-to-many') {
       models[srcModel].relationFields.push(`  ${getNodeName(tgt)}s ${tgtModel}[]`)

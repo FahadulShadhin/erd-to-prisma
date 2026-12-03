@@ -43,7 +43,31 @@ export interface AIQualityFinding {
   message: string
 }
 
-export type AIStreamStage = 'thinking' | 'reasoning' | 'generating' | 'validating'
+export type AIProgressMode = 'conversation' | 'diagram'
+
+export type AIStreamStage =
+  | 'documentation_lookup'
+  | 'current_diagram_check'
+  | 'diagram_generation'
+  | 'conversation_generation'
+  | 'diagram_validation'
+  | 'conversation_validation'
+  | 'prisma_generation'
+  | 'prisma_validation'
+  | 'complete'
+
+export type AIBackendStreamStage = Exclude<
+  AIStreamStage,
+  'prisma_generation' | 'prisma_validation' | 'complete'
+>
+
+export interface AIStreamProgressEvent {
+  type: 'progress'
+  stage: AIBackendStreamStage
+  mode: AIProgressMode
+  contentLength: number
+  content: string
+}
 
 export interface AIConversationResult {
   intent: 'conversation'
