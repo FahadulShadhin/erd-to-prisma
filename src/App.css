@@ -996,6 +996,28 @@ html, body, #root {
   list-style: none;
 }
 
+.ai-chat-progress-sublist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-chat-progress-substep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ai-chat-progress-substep.is-active {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .ai-chat-progress-step {
   display: flex;
   align-items: center;
@@ -1043,6 +1065,60 @@ html, body, #root {
 
 @keyframes ai-chat-spin {
   to { transform: rotate(360deg); }
+}
+
+.ai-chat-progress-content {
+  margin: 8px 0 0;
+  padding: 8px;
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown {
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown > :first-child {
+  margin-top: 0;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown p {
+  margin: 0 0 6px;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown ul,
+.ai-chat-progress-content.ai-chat-progress-markdown ol {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown li {
+  padding-left: 2px;
+}
+
+.ai-chat-progress-content.ai-chat-progress-markdown h1,
+.ai-chat-progress-content.ai-chat-progress-markdown h2,
+.ai-chat-progress-content.ai-chat-progress-markdown h3 {
+  margin: 8px 0 4px;
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 @media (prefers-reduced-motion: reduce) {

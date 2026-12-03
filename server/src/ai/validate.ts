@@ -130,8 +130,15 @@ export class InvalidAIResponseError extends Error {
   }
 }
 
+function trimExplanationSteps(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  if (value.intent !== 'replace' && value.intent !== 'update') return value
+  if (!Array.isArray(value.explanationSteps) || value.explanationSteps.length <= 3) return value
+  return { ...value, explanationSteps: value.explanationSteps.slice(0, 3) }
+}
+
 export function validateAIResponse(value: unknown): AIGenerationResult {
-  const parsed = responseSchema.safeParse(value)
+  const parsed = responseSchema.safeParse(trimExplanationSteps(value))
   if (!parsed.success) {
     const issues = parsed.error.issues.map(({ path, message }) => `${path.join('.') || 'diagram'}: ${message}`)
     throw new InvalidAIResponseError(issues.join('; '))

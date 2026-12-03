@@ -142,6 +142,13 @@ step and completed marks for finished steps. These messages describe work the
 application performs; they do not expose or claim access to private model
 reasoning.
 
+While a generation step is active, the API emits progress events that carry the
+running response content length and the accumulated response content. The chat
+uses the content length to show an approximate token count on the active design
+or discussion step, and renders the accumulated content in a scrollable preview
+while the design step is active, so the long-running generation phase shows live
+activity instead of a static perpetual spinner.
+
 Before a generated diagram is applied, the browser uses the normal Prisma
 generator to produce `schema.prisma` and submits that text to
 `POST /api/ai/validate-schema`. The API runs the Prisma CLI validator in a

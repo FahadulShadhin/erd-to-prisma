@@ -68,6 +68,103 @@ function getProgressSteps(
   return commonSteps.slice(0, 1)
 }
 
+type DesignSubStep = {
+  id: string
+  label: string
+  status: 'active' | 'complete' | 'pending'
+}
+
+function getDesignSubSteps(
+  stage: AIStreamStage,
+  streamedContentLength: number,
+): DesignSubStep[] | null {
+  if (stage !== 'diagram_generation' && stage !== 'conversation_generation') return null
+  const waitingLabel = stage === 'diagram_generation'
+    ? 'Waiting for the AI to design the tables'
+    : 'Preparing the database design response'
+  const generatingLabel = stage === 'diagram_generation'
+    ? 'Designing tables and relationships'
+    : 'Drafting the database design response'
+  return [
+    {
+      id: `${stage}-waiting`,
+      label: waitingLabel,
+      status: streamedContentLength > 0 ? 'complete' : 'active',
+    },
+    {
+      id: `${stage}-generating`,
+      label: generatingLabel,
+      status: streamedContentLength > 0 ? 'active' : 'pending',
+    },
+  ]
+}
+
+function stripJsonFence(content: string): string {
+  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/)
+  const source = fenced?.[1] ?? content.replace(/^\s*```[a-zA-Z0-9]*\s*/i, '')
+  return source.trim()
+}
+
+function formatStreamedContent(content: string, stage: AIStreamStage): string {
+  const trimmed = content.trim()
+  if (stage !== 'diagram_generation') return trimmed
+  const withoutFence = stripJsonFence(trimmed)
+  try {
+    const parsed: unknown = JSON.parse(withoutFence)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return withoutFence
+    const diagram = parsed as Record<string, unknown>
+    const lines: string[] = []
+    const message = diagram.message
+    if (typeof message === 'string' && message.length > 0) lines.push(`Design: ${message}`, '')
+    const tables = Array.isArray(diagram.tables) ? diagram.tables : []
+    if (tables.length > 0) {
+      lines.push(`Tables (${tables.length}):`)
+      for (const table of tables) {
+        if (typeof table !== 'object' || table === null) continue
+        const { name, fields } = table as { name?: unknown; fields?: unknown }
+        lines.push(`- ${typeof name === 'string' && name.length > 0 ? name : 'table'}:`)
+        if (Array.isArray(fields)) {
+          for (const field of fields) {
+            if (typeof field !== 'object' || field === null) continue
+            const fieldRecord = field as Record<string, unknown>
+            const flags = [
+              fieldRecord.pk === true ? 'PK' : '',
+              fieldRecord.fk === true ? 'FK' : '',
+              fieldRecord.nullable === true ? 'Nullable' : '',
+              fieldRecord.unique === true ? 'Unique' : '',
+              fieldRecord.index === true ? 'Index' : '',
+            ].filter((flag) => flag.length > 0).join(', ')
+            lines.push(`  - ${String(fieldRecord.name)} (${String(fieldRecord.type)}${flags ? `: ${flags}` : ''})`)
+          }
+        }
+        lines.push('')
+      }
+    }
+    const relations = Array.isArray(diagram.relations) ? diagram.relations : []
+    if (relations.length > 0) {
+      lines.push('Relationships:')
+      for (const relation of relations) {
+        if (typeof relation !== 'object' || relation === null) continue
+        const relationRecord = relation as Record<string, unknown>
+        lines.push(`- ${String(relationRecord.from)} -> ${String(relationRecord.to)} (${String(relationRecord.type)})`)
+      }
+      lines.push('')
+    }
+    const enums = Array.isArray(diagram.enums) ? diagram.enums : []
+    if (enums.length > 0) {
+      lines.push('Enums:')
+      for (const enumDefinition of enums) {
+        if (typeof enumDefinition !== 'object' || enumDefinition === null) continue
+        const enumRecord = enumDefinition as Record<string, unknown>
+        lines.push(`- ${String(enumRecord.name)}: ${Array.isArray(enumRecord.values) ? enumRecord.values.map((value) => String(value)).join(', ') : ''}`)
+      }
+    }
+    return lines.length > 0 ? lines.join('\n') : withoutFence
+  } catch {
+    return withoutFence
+  }
+}
+
 function getMaxComposerHeight(panel: HTMLElement | null): number {
   const panelHeight = panel?.clientHeight ?? window.innerHeight
   return Math.max(minComposerHeight, Math.min(window.innerHeight * 0.6, panelHeight - 180))
@@ -107,17 +204,20 @@ export default function AIChatPanel({
   const [streamMode, setStreamMode] = useState<AIProgressMode | null>(null)
   const [streamStage, setStreamStage] = useState<AIStreamStage>('documentation_lookup')
   const [generatedSummary, setGeneratedSummary] = useState<string | null>(null)
+  const [streamedContentLength, setStreamedContentLength] = useState(0)
+  const [streamedContent, setStreamedContent] = useState('')
   const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const composerResizeStartRef = useRef<{ pointerY: number; height: number } | null>(null)
   const requestRef = useRef<AbortController | null>(null)
   const messagesEndRef = useRef<HTMLDivElement | null>(null)
+  const designPreviewRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => () => requestRef.current?.abort(), [])
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [loading, messages, pendingReplacement])
+    messagesEndRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth', block: 'end' })
+  }, [loading, messages, pendingReplacement, streamedContent])
 
   const addMessage = (
     message: AIConversationMessage,
@@ -179,6 +279,8 @@ export default function AIChatPanel({
     setStreamMode(null)
     setStreamStage('documentation_lookup')
     setGeneratedSummary(null)
+    setStreamedContentLength(0)
+    setStreamedContent('')
     addMessage({ role: 'user', content })
     setLoading(true)
     const controller = new AbortController()
@@ -192,6 +294,17 @@ export default function AIChatPanel({
         (stage, mode) => {
           setStreamMode(mode)
           setStreamStage(stage)
+        },
+        (stage, mode, contentLength, content) => {
+          setStreamedContentLength(contentLength)
+          setStreamedContent(content)
+          if (
+            stage === 'diagram_generation'
+            || stage === 'conversation_generation'
+          ) {
+            setStreamMode(mode)
+            setStreamStage(stage)
+          }
         },
       )
       if (controller.signal.aborted) return
@@ -306,9 +419,19 @@ export default function AIChatPanel({
     currentDiagram.relations.length,
     generatedSummary,
   )
+  const designSubSteps = getDesignSubSteps(streamStage, streamedContentLength)
+  const streamedTokens = streamedContentLength > 0 ? Math.max(1, Math.round(streamedContentLength / 4)) : 0
+  const designPreview = designSubSteps && streamedContent.trim().length > 0
+    ? formatStreamedContent(streamedContent, streamStage)
+    : ''
   const activeProgressIndex = streamStage === 'complete'
     ? progressSteps.length
     : progressSteps.findIndex(({ id }) => id === streamStage)
+
+  useEffect(() => {
+    const node = designPreviewRef.current
+    if (designPreview && node) node.scrollTop = node.scrollHeight
+  }, [designPreview])
 
   return (
     <aside
@@ -422,18 +545,54 @@ export default function AIChatPanel({
                   : index === activeProgressIndex && streamStage !== 'complete'
                     ? 'active'
                     : 'pending'
+                const isDesignStep = (
+                  id === 'diagram_generation'
+                  || id === 'conversation_generation'
+                ) && streamStage === id
+                const isGenerating = isDesignStep
+                const displayLabel = isGenerating && streamedContentLength > 0
+                  ? `${label} (${streamedTokens} tokens)`
+                  : label
+                const subSteps = isDesignStep ? designSubSteps : null
                 return (
                   <li
                     key={id}
                     className={`ai-chat-progress-step is-${status}`}
                     aria-current={status === 'active' ? 'step' : undefined}
                   >
-                    <span className={`ai-chat-progress-indicator is-${status}`} aria-hidden="true" />
-                    <span>{label}</span>
+                    {subSteps ? (
+                      <ol className="ai-chat-progress-sublist">
+                        {subSteps.map((subStep) => (
+                          <li
+                            key={subStep.id}
+                            className={`ai-chat-progress-substep is-${subStep.status}`}
+                          >
+                            <span className={`ai-chat-progress-indicator is-${subStep.status}`} aria-hidden="true" />
+                            <span>{subStep.status === 'active' && streamedContentLength > 0 ? `${subStep.label} (${streamedTokens} tokens)` : subStep.label}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <>
+                        <span className={`ai-chat-progress-indicator is-${status}`} aria-hidden="true" />
+                        <span>{displayLabel}</span>
+                      </>
+                    )}
                   </li>
                 )
               })}
             </ol>
+            {designPreview ? (
+              streamStage === 'conversation_generation' ? (
+                <div className="ai-chat-progress-content ai-chat-progress-markdown">
+                  <Suspense fallback={<p className="ai-chat-progress-fallback">{designPreview}</p>}>
+                    <ReactMarkdown>{designPreview}</ReactMarkdown>
+                  </Suspense>
+                </div>
+              ) : (
+                <pre ref={(node: HTMLElement | null) => { designPreviewRef.current = node }} className="ai-chat-progress-content">{designPreview}</pre>
+              )
+            ) : null}
           </div>
         )}
         {pendingReplacement && (

@@ -120,6 +120,12 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
     stage: AIStreamStage
     mode: AIProgressMode
   } | {
+    type: 'progress'
+    stage: AIStreamStage
+    mode: AIProgressMode
+    contentLength: number
+    content: string
+  } | {
     type: 'result'
     result: Awaited<ReturnType<typeof generateAIResponse>>
   } | {
@@ -138,6 +144,7 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
       parsed.data.history ?? [],
       abortController.signal,
       (stage, mode) => sendEvent({ type: 'stage', stage, mode }),
+      (stage, mode, contentLength, content) => sendEvent({ type: 'progress', stage, mode, contentLength, content }),
     )
     sendEvent({ type: 'result', result })
     response.end()

@@ -61,6 +61,14 @@ export type AIBackendStreamStage = Exclude<
   'prisma_generation' | 'prisma_validation' | 'complete'
 >
 
+export interface AIStreamProgressEvent {
+  type: 'progress'
+  stage: AIBackendStreamStage
+  mode: AIProgressMode
+  contentLength: number
+  content: string
+}
+
 export interface AIConversationResult {
   intent: 'conversation'
   message: string

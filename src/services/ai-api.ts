@@ -107,6 +107,7 @@ async function getErrorMessage(response: Response, fallback: string): Promise<st
 async function readGenerationStream(
   response: Response,
   onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
+  onProgress?: (stage: AIBackendStreamStage, mode: AIProgressMode, contentLength: number, content: string) => void,
 ): Promise<AIGenerationResult> {
   const reader = response.body?.getReader()
   if (!reader) throw new Error('The AI service did not return a readable response stream.')
@@ -135,6 +136,10 @@ async function readGenerationStream(
     }
     if (event.type === 'stage' && isAIStreamStage(event.stage) && isAIProgressMode(event.mode)) {
       onStage?.(event.stage, event.mode)
+      return
+    }
+    if (event.type === 'progress' && isAIStreamStage(event.stage) && isAIProgressMode(event.mode) && typeof event.contentLength === 'number' && typeof event.content === 'string') {
+      onProgress?.(event.stage, event.mode, event.contentLength, event.content)
       return
     }
     if (event.type === 'result' && isAIGenerationResult(event.result)) {
@@ -197,6 +202,7 @@ export async function generateAIResponse(
   history: AIConversationMessage[],
   signal?: AbortSignal,
   onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
+  onProgress?: (stage: AIBackendStreamStage, mode: AIProgressMode, contentLength: number, content: string) => void,
 ): Promise<AIGenerationResult> {
   const response = await fetch(`${apiBaseUrl}/api/ai/generate`, {
     method: 'POST',
@@ -213,7 +219,7 @@ export async function generateAIResponse(
   }
 
   if (response.headers.get('content-type')?.includes('text/event-stream')) {
-    return readGenerationStream(response, onStage)
+    return readGenerationStream(response, onStage, onProgress)
   }
 
   const result: unknown = await response.json()
