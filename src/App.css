@@ -1004,6 +1004,11 @@ html, body, #root {
   list-style: none;
 }
 
+.ai-chat-progress-step:has(> .ai-chat-progress-sublist) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .ai-chat-progress-substep {
   display: flex;
   align-items: center;
@@ -1065,6 +1070,24 @@ html, body, #root {
 
 @keyframes ai-chat-spin {
   to { transform: rotate(360deg); }
+}
+
+.ai-chat-progress-status {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.ai-chat-progress-status-dots {
+  display: inline-block;
+  margin-left: 2px;
+  animation: ai-chat-status-dots 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-chat-status-dots {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
 }
 
 .ai-chat-progress-content {

@@ -20,6 +20,56 @@ export function isDiscussionRequest(prompt: string): boolean {
     && !diagramActionPatterns.some((pattern) => pattern.test(prompt))
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function findRelevantTableNames(prompt: string, diagram: AIDiagramContext): string[] {
+  const matchedNames = diagram.tables
+    .filter((table) => new RegExp(`\\b${escapeRegExp(table.name)}\\b`, 'i').test(prompt))
+    .map((table) => table.name)
+  if (matchedNames.length === 0) return []
+
+  const tablesByName = new Map<string, (typeof diagram.tables)[number]>(
+    diagram.tables.map((table) => [table.name, table] as const),
+  )
+  const relevantNames = new Set<string>()
+  const queue: string[] = [...matchedNames]
+  while (queue.length > 0) {
+    const currentName = queue.pop() as string
+    if (relevantNames.has(currentName)) continue
+    relevantNames.add(currentName)
+    const currentTable = tablesByName.get(currentName)
+    if (!currentTable) continue
+    for (const relation of diagram.relations) {
+      const relatedName = relation.from === currentName ? relation.to : relation.to === currentName ? relation.from : null
+      if (relatedName && !relevantNames.has(relatedName)) queue.push(relatedName)
+    }
+  }
+  return [...relevantNames]
+}
+
+function buildRelevantContext(prompt: string, diagram: AIDiagramContext): AIDiagramContext {
+  const relevantNames = findRelevantTableNames(prompt, diagram)
+  if (relevantNames.length === 0) return diagram
+
+  const keptNames = new Set(relevantNames)
+  const tables = diagram.tables.filter((table) => keptNames.has(table.name))
+  const relations = diagram.relations.filter(
+    (relation) => keptNames.has(relation.from) && keptNames.has(relation.to),
+  )
+  const referencedEnumNames = new Set<string>()
+  for (const table of tables) {
+    for (const field of table.fields) {
+      const enumDefinition = diagram.enums.find((candidate) => candidate.name === field.type)
+      if (enumDefinition) referencedEnumNames.add(enumDefinition.name)
+    }
+  }
+  const enums = diagram.enums.filter((enumDefinition) => referencedEnumNames.has(enumDefinition.name))
+
+  return { tables, relations, enums }
+}
+
 export function buildConversationPrompt(
   prompt: string,
   currentDiagram: AIDiagramContext,
@@ -44,6 +94,11 @@ export function buildDiagramPrompt(
   currentDiagram: AIDiagramContext,
   history: AIConversationMessage[],
 ): string {
+  const relevantContext = buildRelevantContext(prompt, currentDiagram)
+  const contextNote = relevantContext === currentDiagram
+    ? ''
+    : '\nNote: The current diagram above is a relevant subset of the design context for this request. When the intent is "update", return the complete updated diagram and preserve every entity required by the design.'
+
   return `Design a practical relational database ERD for this application:
 
 Previous conversation:
@@ -53,7 +108,8 @@ Latest user request:
 ${prompt}
 
 Current diagram:
-${JSON.stringify(currentDiagram)}
+${JSON.stringify(relevantContext)}
+${contextNote}
 
 Choose the intent from the user's request:
 - Use "update" when the user asks to add to, change, delete, or edit the current diagram. Return the complete updated diagram and preserve every existing table, field, relation, and enum that the request does not change.

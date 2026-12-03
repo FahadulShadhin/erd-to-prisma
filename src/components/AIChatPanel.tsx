@@ -10,7 +10,7 @@ import type {
 } from '../types'
 import { generateAIResponse } from '../services/ai-api'
 import { validatePrismaSchema } from '../services/prisma-validation-api'
-import { generatePrismaSchemaFromAIDiagram } from '../utils/aiDiagram'
+import { generatePrismaSchemaFromAIDiagram, formatStreamedContent, getStreamDesignStatus } from '../utils/aiDiagram'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
@@ -80,7 +80,7 @@ function getDesignSubSteps(
 ): DesignSubStep[] | null {
   if (stage !== 'diagram_generation' && stage !== 'conversation_generation') return null
   const waitingLabel = stage === 'diagram_generation'
-    ? 'Waiting for the AI to design the tables'
+    ? 'Waiting for initial design draft'
     : 'Preparing the database design response'
   const generatingLabel = stage === 'diagram_generation'
     ? 'Designing tables and relationships'
@@ -97,72 +97,6 @@ function getDesignSubSteps(
       status: streamedContentLength > 0 ? 'active' : 'pending',
     },
   ]
-}
-
-function stripJsonFence(content: string): string {
-  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/)
-  const source = fenced?.[1] ?? content.replace(/^\s*```[a-zA-Z0-9]*\s*/i, '')
-  return source.trim()
-}
-
-function formatStreamedContent(content: string, stage: AIStreamStage): string {
-  const trimmed = content.trim()
-  if (stage !== 'diagram_generation') return trimmed
-  const withoutFence = stripJsonFence(trimmed)
-  try {
-    const parsed: unknown = JSON.parse(withoutFence)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return withoutFence
-    const diagram = parsed as Record<string, unknown>
-    const lines: string[] = []
-    const message = diagram.message
-    if (typeof message === 'string' && message.length > 0) lines.push(`Design: ${message}`, '')
-    const tables = Array.isArray(diagram.tables) ? diagram.tables : []
-    if (tables.length > 0) {
-      lines.push(`Tables (${tables.length}):`)
-      for (const table of tables) {
-        if (typeof table !== 'object' || table === null) continue
-        const { name, fields } = table as { name?: unknown; fields?: unknown }
-        lines.push(`- ${typeof name === 'string' && name.length > 0 ? name : 'table'}:`)
-        if (Array.isArray(fields)) {
-          for (const field of fields) {
-            if (typeof field !== 'object' || field === null) continue
-            const fieldRecord = field as Record<string, unknown>
-            const flags = [
-              fieldRecord.pk === true ? 'PK' : '',
-              fieldRecord.fk === true ? 'FK' : '',
-              fieldRecord.nullable === true ? 'Nullable' : '',
-              fieldRecord.unique === true ? 'Unique' : '',
-              fieldRecord.index === true ? 'Index' : '',
-            ].filter((flag) => flag.length > 0).join(', ')
-            lines.push(`  - ${String(fieldRecord.name)} (${String(fieldRecord.type)}${flags ? `: ${flags}` : ''})`)
-          }
-        }
-        lines.push('')
-      }
-    }
-    const relations = Array.isArray(diagram.relations) ? diagram.relations : []
-    if (relations.length > 0) {
-      lines.push('Relationships:')
-      for (const relation of relations) {
-        if (typeof relation !== 'object' || relation === null) continue
-        const relationRecord = relation as Record<string, unknown>
-        lines.push(`- ${String(relationRecord.from)} -> ${String(relationRecord.to)} (${String(relationRecord.type)})`)
-      }
-      lines.push('')
-    }
-    const enums = Array.isArray(diagram.enums) ? diagram.enums : []
-    if (enums.length > 0) {
-      lines.push('Enums:')
-      for (const enumDefinition of enums) {
-        if (typeof enumDefinition !== 'object' || enumDefinition === null) continue
-        const enumRecord = enumDefinition as Record<string, unknown>
-        lines.push(`- ${String(enumRecord.name)}: ${Array.isArray(enumRecord.values) ? enumRecord.values.map((value) => String(value)).join(', ') : ''}`)
-      }
-    }
-    return lines.length > 0 ? lines.join('\n') : withoutFence
-  } catch {
-    return withoutFence
-  }
 }
 
 function getMaxComposerHeight(panel: HTMLElement | null): number {
@@ -424,6 +358,11 @@ export default function AIChatPanel({
   const designPreview = designSubSteps && streamedContent.trim().length > 0
     ? formatStreamedContent(streamedContent, streamStage)
     : ''
+  const designStatusHint = designSubSteps
+    ? (streamStage === 'diagram_generation'
+      ? getStreamDesignStatus(streamedContent)
+      : designSubSteps.find((subStep) => subStep.status === 'active')?.label ?? designSubSteps[0].label)
+    : null
   const activeProgressIndex = streamStage === 'complete'
     ? progressSteps.length
     : progressSteps.findIndex(({ id }) => id === streamStage)
@@ -582,6 +521,12 @@ export default function AIChatPanel({
                 )
               })}
             </ol>
+            {designStatusHint ? (
+              <p className="ai-chat-progress-status">
+                {designStatusHint}
+                <span className="ai-chat-progress-status-dots" aria-hidden="true">…</span>
+              </p>
+            ) : null}
             {designPreview ? (
               streamStage === 'conversation_generation' ? (
                 <div className="ai-chat-progress-content ai-chat-progress-markdown">
