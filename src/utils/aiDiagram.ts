@@ -179,8 +179,18 @@ export function getStreamDesignStatus(content: string, isEditing = false): strin
   const withoutFence = stripJsonFence(content)
   const relationsIndex = withoutFence.indexOf('"relations"')
   if (relationsIndex !== -1) {
-    const from = withoutFence.match(/"from":\s*"([^"]+)"/)?.[1]
-    const to = withoutFence.match(/"to":\s*"([^"]+)"/)?.[1]
+    const fromPattern = /"from":\s*"([^"]+)"/g
+    const toPattern = /"to":\s*"([^"]+)"/g
+    let from: string | undefined
+    let to: string | undefined
+    let fromMatch: RegExpExecArray | null
+    let toMatch: RegExpExecArray | null
+    while ((fromMatch = fromPattern.exec(withoutFence)) !== null) {
+      from = fromMatch[1]
+    }
+    while ((toMatch = toPattern.exec(withoutFence)) !== null) {
+      to = toMatch[1]
+    }
     if (from && to) return `Establishing one-to-many relationship between ${capitalize(from)} and ${capitalize(to)}`
     return 'Establishing relationships'
   }
