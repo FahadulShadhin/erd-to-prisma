@@ -175,7 +175,7 @@ export function formatStreamedContent(content: string, stage: AIStreamStage): st
   }
 }
 
-export function getStreamDesignStatus(content: string): string {
+export function getStreamDesignStatus(content: string, isEditing = false): string {
   const withoutFence = stripJsonFence(content)
   const relationsIndex = withoutFence.indexOf('"relations"')
   if (relationsIndex !== -1) {
@@ -200,11 +200,14 @@ export function getStreamDesignStatus(content: string): string {
     while ((fieldNameMatch = fieldNamePattern.exec(withoutFence)) !== null) {
       currentField = fieldNameMatch[1]
     }
-    if (currentField && currentTable) return `Creating field ${currentField} for ${capitalize(currentTable)} table`
+    if (currentField && currentTable) {
+      if (isEditing) return `Evaluating field ${currentField} for ${capitalize(currentTable)} table`
+      return `Creating field ${currentField} for ${capitalize(currentTable)} table`
+    }
     if (currentTable) return `Finalizing ${capitalize(currentTable)} table`
     return 'Finalizing tables'
   }
-  return 'Designing tables and relationships'
+  return isEditing ? 'Evaluating design and relationships' : 'Designing tables and relationships'
 }
 
 export function diffAIDiagrams(

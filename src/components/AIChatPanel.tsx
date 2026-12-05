@@ -38,6 +38,7 @@ function getProgressSteps(
   tableCount: number,
   relationCount: number,
   generatedSummary: string | null,
+  isEditing = false,
 ): ProgressStep[] {
   const commonSteps: ProgressStep[] = [
     { id: 'documentation_lookup', label: 'Checking relevant docs' },
@@ -58,7 +59,7 @@ function getProgressSteps(
   if (mode === 'diagram') {
     return [
       ...commonSteps,
-      { id: 'diagram_generation', label: generatedSummary ?? 'Designing tables and relationships' },
+      { id: 'diagram_generation', label: generatedSummary ?? (isEditing ? 'Evaluating design and relationships' : 'Designing tables and relationships') },
       { id: 'diagram_validation', label: 'Validating generated ERD' },
       // { id: 'prisma_generation', label: 'Generating Prisma schema' },
       // { id: 'prisma_validation', label: 'Validating Prisma schema' },
@@ -77,13 +78,14 @@ type DesignSubStep = {
 function getDesignSubSteps(
   stage: AIStreamStage,
   streamedContentLength: number,
+  isEditing = false,
 ): DesignSubStep[] | null {
   if (stage !== 'diagram_generation' && stage !== 'conversation_generation') return null
   const waitingLabel = stage === 'diagram_generation'
-    ? 'Waiting for initial design draft'
+    ? (isEditing ? 'Evaluating the current design' : 'Waiting for initial design draft')
     : 'Preparing the database design response'
   const generatingLabel = stage === 'diagram_generation'
-    ? 'Designing tables and relationships'
+    ? (isEditing ? 'Evaluating design and relationships' : 'Designing tables and relationships')
     : 'Drafting the database design response'
   return [
     {
@@ -351,20 +353,26 @@ export default function AIChatPanel({
     updateComposerHeight(nextHeight)
   }
 
+  const currentDiagramHasContent = (
+    currentDiagram.tables.length > 0
+    || currentDiagram.relations.length > 0
+    || currentDiagram.enums.length > 0
+  )
   const progressSteps = getProgressSteps(
     streamMode,
     currentDiagram.tables.length,
     currentDiagram.relations.length,
     generatedSummary,
+    currentDiagramHasContent,
   )
-  const designSubSteps = getDesignSubSteps(streamStage, streamedContentLength)
+  const designSubSteps = getDesignSubSteps(streamStage, streamedContentLength, currentDiagramHasContent)
   const streamedTokens = streamedContentLength > 0 ? Math.max(1, Math.round(streamedContentLength / 4)) : 0
   const designPreview = designSubSteps && streamedContent.trim().length > 0
     ? formatStreamedContent(streamedContent, streamStage)
     : designChanges ?? ''
   const designStatusHint = designSubSteps
     ? (streamStage === 'diagram_generation'
-      ? getStreamDesignStatus(streamedContent)
+      ? getStreamDesignStatus(streamedContent, currentDiagramHasContent)
       : designSubSteps.find((subStep) => subStep.status === 'active')?.label ?? designSubSteps[0].label)
     : null
   const activeProgressIndex = streamStage === 'complete'
