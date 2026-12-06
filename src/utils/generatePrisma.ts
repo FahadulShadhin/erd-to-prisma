@@ -202,6 +202,13 @@ export function generatePrismaSchema(
     }
 
     const field = models[modelName].fields[fieldIndex]
+    const tokens = field?.trimStart().split(/\s+/)
+    // Keep the foreign key type aligned with the referenced primary key so the
+    // generated schema stays valid when the field already existed.
+    if (tokens && tokens.length >= 2 && tokens[1] !== type) {
+      tokens[1] = type
+      models[modelName].fields[fieldIndex] = `  ${tokens.join(' ')}`
+    }
     if (field && !field.includes('@id') && !field.includes('@unique')) {
       models[modelName].fields[fieldIndex] = `${field} @unique`
     }
@@ -246,6 +253,17 @@ export function generatePrismaSchema(
           const fkIndexLine = `  @@index([${fkName}])`
           if (!models[tgtModel].constraints.includes(fkIndexLine)) {
             models[tgtModel].constraints.push(fkIndexLine)
+          }
+        } else {
+          // The relation foreign key must share the type of the referenced primary
+          // key; normalize an existing field so generated schemas stay valid.
+          const fkFieldIndex = models[tgtModel].fields.findIndex(
+            (field) => field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fkName.toLowerCase(),
+          )
+          const fkTokens = models[tgtModel].fields[fkFieldIndex]?.trimStart().split(/\s+/)
+          if (fkTokens && fkTokens.length >= 2 && fkTokens[1] !== srcPkType) {
+            fkTokens[1] = srcPkType
+            models[tgtModel].fields[fkFieldIndex] = `  ${fkTokens.join(' ')}`
           }
         }
         const relationForeignKeyName = getModelFieldName(tgtModel, fkName) ?? fkName
