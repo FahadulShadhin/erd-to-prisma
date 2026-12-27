@@ -2,40 +2,42 @@
   <title id="title">AI ERD generation high-level system architecture</title>
   <desc id="description">Guest and signed-in users access AI chat in the browser. The Express API validates requests and model output, calls a configured model provider, then returns validated diagram data to the canvas. GitHub sign-in is only used for optional diagram persistence.</desc>
   <defs>
-    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#2874c8"/>
+    <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
     </marker>
-    <marker id="arrow-green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#24836b"/>
+    <marker id="arrow-green" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
     </marker>
-    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#718096"/>
+    <marker id="arrow-gray" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
     </marker>
     <style>
-      text { font-family: Inter, Arial, Helvetica, sans-serif; fill: #172b4d; }
-      .title { font-size: 34px; font-weight: 700; }
-      .subtitle { font-size: 17px; fill: #52657d; }
-      .panel { fill: #f3f7fc; stroke: #c7d5e5; stroke-width: 2; }
-      .panel-api { fill: #f7f5fc; stroke: #d3c9e8; }
-      .panel-provider { fill: #f2f8f6; stroke: #c2ded3; }
-      .panel-title { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
-      .panel-subtitle { font-size: 14px; fill: #61738a; }
-      .card { fill: #ffffff; stroke: #cbd6e2; stroke-width: 1.5; }
-      .card-blue { fill: #eaf3ff; stroke: #8db4e3; stroke-width: 1.5; }
-      .card-purple { fill: #f0ebfa; stroke: #b7a5d9; stroke-width: 1.5; }
-      .card-green { fill: #e8f5ef; stroke: #90c9ad; stroke-width: 1.5; }
-      .card-title { font-size: 18px; font-weight: 700; }
-      .card-copy { font-size: 14px; fill: #52657d; }
-      .small { font-size: 13px; fill: #52657d; }
+      text { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #4c473d; }
+      .title { font-size: 32px; font-weight: 700; fill: #26231e; }
+      .subtitle { font-size: 16px; fill: #6b6354; }
+      .panel { fill: #f7f0de; stroke: #ddd3bc; stroke-width: 1.5; }
+      .panel-api { fill: #f7f0de; stroke: #ddd3bc; stroke-width: 1.5; }
+      .panel-provider { fill: #f7f0de; stroke: #ddd3bc; stroke-width: 1.5; }
+      .panel-title { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; fill: #3a352d; }
+      .panel-subtitle { font-size: 14px; fill: #6b6354; }
+      .card { fill: #fffcf3; stroke: #d8ceb8; stroke-width: 1.25; }
+      .card-blue { fill: #fffcf3; stroke: #a8c8e0; stroke-width: 1.5; }
+      .card-purple { fill: #fffcf3; stroke: #bcbfe3; stroke-width: 1.5; }
+      .card-green { fill: #fffcf3; stroke: #bac98c; stroke-width: 1.5; }
+      .card-title { font-size: 17px; font-weight: 700; fill: #26231e; }
+      .card-copy { font-size: 14px; fill: #5a5448; }
+      .small { font-size: 13px; fill: #6b6354; }
       .line-label { font-size: 13px; font-weight: 600; }
-      .arrow-blue { fill: none; stroke: #2874c8; stroke-width: 2.5; marker-end: url(#arrow-blue); }
-      .arrow-green { fill: none; stroke: #24836b; stroke-width: 2.5; marker-end: url(#arrow-green); }
-      .arrow-gray { fill: none; stroke: #718096; stroke-width: 2; marker-end: url(#arrow-gray); }
-      .optional { fill: none; stroke: #718096; stroke-width: 2; stroke-dasharray: 7 6; marker-end: url(#arrow-gray); }
+      .label-blue { fill: #4c473d; }
+      .label-green { fill: #4c473d; }
+      .arrow-blue { fill: none; stroke: #26231e; stroke-width: 2; marker-end: url(#arrow-blue); }
+      .arrow-green { fill: none; stroke: #26231e; stroke-width: 2; marker-end: url(#arrow-green); }
+      .arrow-gray { fill: none; stroke: #26231e; stroke-width: 1.75; marker-end: url(#arrow-gray); }
+      .optional { fill: none; stroke: #26231e; stroke-width: 1.75; stroke-dasharray: 7 6; marker-end: url(#arrow-gray); }
     </style>
   </defs>
 
-  <rect width="1800" height="1120" fill="#ffffff"/>
+  <rect width="1800" height="1120" fill="#fdf6e3"/>
   <text class="title" x="60" y="66">AI ERD generation — high-level system architecture</text>
   <text class="subtitle" x="60" y="101">The model returns advice or schema data; the application validates diagrams and lays out the canvas. Sign-in is only needed to save diagrams.</text>
 
@@ -48,57 +50,57 @@
     <text class="small" x="409" y="5">optional save</text>
   </g>
 
-  <rect class="panel" x="50" y="145" width="520" height="665" rx="20"/>
+  <rect class="panel" x="50" y="145" width="520" height="665" rx="16"/>
   <text class="panel-title" x="82" y="184">CLIENT · BROWSER / REACT SPA</text>
   <text class="panel-subtitle" x="82" y="209">Guest or signed-in user</text>
 
-  <rect class="card-blue" x="90" y="245" width="440" height="92" rx="13"/>
+  <rect class="card-blue" x="90" y="245" width="440" height="92" rx="10"/>
   <text class="card-title" x="112" y="279">AI chat + diagram context</text>
   <text class="card-copy" x="112" y="306">Prompt, recent turns, current tables and relations</text>
 
-  <rect class="card" x="90" y="385" width="440" height="78" rx="13"/>
+  <rect class="card" x="90" y="385" width="440" height="78" rx="10"/>
   <text class="card-title" x="112" y="418">AI API client</text>
   <text class="card-copy" x="112" y="442">POST JSON · read progress and result stream</text>
 
-  <rect class="card-green" x="90" y="555" width="440" height="90" rx="13"/>
+  <rect class="card-green" x="90" y="555" width="440" height="90" rx="10"/>
   <text class="card-title" x="112" y="589">Display reply / apply ERD</text>
   <text class="card-copy" x="112" y="616">Conversation stays in chat; diagrams update canvas</text>
 
-  <rect class="card" x="90" y="685" width="205" height="76" rx="13"/>
+  <rect class="card" x="90" y="685" width="205" height="76" rx="10"/>
   <text class="card-title" x="111" y="717">React Flow</text>
   <text class="card-copy" x="111" y="741">Canvas state</text>
-  <rect class="card" x="325" y="685" width="205" height="76" rx="13"/>
+  <rect class="card" x="325" y="685" width="205" height="76" rx="10"/>
   <text class="card-title" x="346" y="717">Prisma generator</text>
   <text class="card-copy" x="346" y="741">Existing conversion path</text>
 
   <path class="arrow-blue" d="M310 337V380"/>
-  <text class="line-label" x="323" y="364" fill="#2874c8">request</text>
+  <text class="line-label label-blue" x="323" y="364">request</text>
   <path class="arrow-green" d="M310 463V550"/>
-  <text class="line-label" x="322" y="514" fill="#24836b">result</text>
+  <text class="line-label label-green" x="322" y="514">result</text>
   <path class="arrow-green" d="M192 645V680"/>
   <path class="arrow-gray" d="M295 723H320"/>
 
-  <rect class="panel-api" x="620" y="145" width="620" height="665" rx="20"/>
+  <rect class="panel-api" x="620" y="145" width="620" height="665" rx="16"/>
   <text class="panel-title" x="652" y="184">SERVER · EXPRESS API</text>
   <text class="panel-subtitle" x="652" y="209">Provider credentials stay on the server</text>
 
-  <rect class="card" x="680" y="245" width="500" height="76" rx="13"/>
+  <rect class="card" x="680" y="245" width="500" height="76" rx="10"/>
   <text class="card-title" x="702" y="276">AI generation route</text>
   <text class="card-copy" x="702" y="300">Same-origin check · 5 requests/hour · guests allowed</text>
 
-  <rect class="card" x="680" y="375" width="500" height="76" rx="13"/>
+  <rect class="card" x="680" y="375" width="500" height="76" rx="10"/>
   <text class="card-title" x="702" y="406">Prompt construction</text>
   <text class="card-copy" x="702" y="430">Task contract + conversation + current diagram</text>
 
-  <rect class="card-purple" x="680" y="505" width="500" height="80" rx="13"/>
+  <rect class="card-purple" x="680" y="505" width="500" height="80" rx="10"/>
   <text class="card-title" x="702" y="538">OpenAI-compatible client</text>
   <text class="card-copy" x="702" y="562">Streams model output; declares no tools</text>
 
-  <rect class="card-green" x="680" y="640" width="500" height="76" rx="13"/>
+  <rect class="card-green" x="680" y="640" width="500" height="76" rx="10"/>
   <text class="card-title" x="702" y="671">Parse and validate JSON</text>
   <text class="card-copy" x="702" y="695">Strict response shape + diagram checks</text>
 
-  <rect x="680" y="745" width="500" height="42" rx="11" fill="#fff" stroke="#b7a5d9" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="680" y="745" width="500" height="42" rx="8" fill="#fbf7ec" stroke="#c4b89e" stroke-width="1.25" stroke-dasharray="6 4"/>
   <text class="small" x="702" y="771">AI_BASE_URL · AI_MODEL · server-only API key</text>
 
   <path class="arrow-blue" d="M930 321V370"/>
@@ -107,48 +109,48 @@
   <path class="arrow-gray" d="M930 716V740"/>
 
   <path class="arrow-blue" d="M530 416H672"/>
-  <text class="line-label" x="548" y="405" fill="#2874c8">JSON request</text>
+  <text class="line-label label-blue" x="548" y="405">JSON request</text>
   <path class="arrow-green" d="M680 296H600V456H536"/>
-  <text class="line-label" x="564" y="317" fill="#24836b">SSE</text>
-  <path class="arrow-gray" d="M930 745V590"/>
-  <text class="small" x="942" y="616">configuration</text>
+  <text class="line-label label-green" x="564" y="317">SSE</text>
+  <path class="arrow-gray" d="M680 766H656V545H676"/>
+  <text class="small" transform="translate(640 668) rotate(-90)" text-anchor="middle">configuration</text>
 
-  <rect class="panel-provider" x="1290" y="145" width="460" height="665" rx="20"/>
+  <rect class="panel-provider" x="1290" y="145" width="460" height="665" rx="16"/>
   <text class="panel-title" x="1322" y="184">MODEL PROVIDER</text>
   <text class="panel-subtitle" x="1322" y="209">Selected by server-side endpoint and model settings</text>
 
-  <rect class="card" x="1330" y="255" width="380" height="88" rx="13"/>
+  <rect class="card" x="1330" y="255" width="380" height="88" rx="10"/>
   <text class="card-title" x="1352" y="288">Hugging Face Router</text>
   <text class="card-copy" x="1352" y="315">Code default · gpt-oss-20b:cheapest</text>
 
-  <rect class="card" x="1330" y="370" width="380" height="76" rx="13"/>
+  <rect class="card" x="1330" y="370" width="380" height="76" rx="10"/>
   <text class="card-title" x="1352" y="402">Google Gemini</text>
   <text class="card-copy" x="1352" y="426">OpenAI-compatible runtime override</text>
 
-  <rect class="card" x="1330" y="473" width="380" height="88" rx="13"/>
+  <rect class="card" x="1330" y="473" width="380" height="88" rx="10"/>
   <text class="card-title" x="1352" y="506">LM Studio · local demo</text>
   <text class="card-copy" x="1352" y="533">gpt-oss-20b via local /v1 endpoint</text>
 
-  <rect x="1330" y="616" width="380" height="112" rx="13" fill="#e8f5ef" stroke="#90c9ad" stroke-width="1.5"/>
+  <rect x="1330" y="616" width="380" height="112" rx="10" fill="#fffcf3" stroke="#bac98c" stroke-width="1.5"/>
   <text class="card-title" x="1352" y="650">Provider returns streamed text</text>
   <text class="card-copy" x="1352" y="677">Advice or logical ERD JSON; only</text>
   <text class="card-copy" x="1352" y="700">validated diagrams update the canvas.</text>
 
   <path class="arrow-blue" d="M1180 535H1322"/>
-  <text class="line-label" x="1191" y="524" fill="#2874c8">inference</text>
+  <text class="line-label label-blue" x="1191" y="524">inference</text>
   <path class="arrow-green" d="M1322 557H1187"/>
-  <text class="line-label" x="1191" y="578" fill="#24836b">stream</text>
+  <text class="line-label label-green" x="1191" y="578">stream</text>
 
-  <rect x="400" y="855" width="1000" height="200" rx="20" fill="#f7f8fa" stroke="#cbd3dd" stroke-width="2"/>
+  <rect x="400" y="855" width="1000" height="200" rx="16" fill="#f7f0de" stroke="#ddd3bc" stroke-width="1.5"/>
   <text class="panel-title" x="435" y="895">OPTIONAL · ACCOUNT DIAGRAM PERSISTENCE</text>
   <text class="panel-subtitle" x="435" y="919">GitHub sign-in is used to save and sync diagrams, not to access AI chat.</text>
-  <rect class="card" x="465" y="950" width="245" height="70" rx="12"/>
+  <rect class="card" x="465" y="950" width="245" height="70" rx="10"/>
   <text class="card-title" x="490" y="981">GitHub OAuth</text>
   <text class="card-copy" x="490" y="1005">Identity + session</text>
-  <rect class="card" x="775" y="950" width="245" height="70" rx="12"/>
+  <rect class="card" x="775" y="950" width="245" height="70" rx="10"/>
   <text class="card-title" x="800" y="981">Diagram API</text>
   <text class="card-copy" x="800" y="1005">Owner-scoped operations</text>
-  <rect class="card" x="1085" y="950" width="245" height="70" rx="12"/>
+  <rect class="card" x="1085" y="950" width="245" height="70" rx="10"/>
   <text class="card-title" x="1110" y="981">PostgreSQL</text>
   <text class="card-copy" x="1110" y="1005">Saved diagrams</text>
   <path class="arrow-gray" d="M710 985H767"/>
