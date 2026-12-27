@@ -84,6 +84,49 @@ export function generatePrismaSchema(
   const enumsMap: Record<string, string[]> = Object.fromEntries(filteredEnums.map(e => [e.name, e.values]))
   const models: Record<string, { fields: string[]; relationFields: string[]; constraints: string[] }> = {}
 
+  const getModelFieldIndex = (modelName: string, fieldName: string) =>
+    models[modelName].fields.findIndex((field) =>
+      field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fieldName.toLowerCase(),
+    )
+
+  const getModelFieldName = (modelName: string, fieldName: string) => {
+    const field = models[modelName].fields[getModelFieldIndex(modelName, fieldName)]
+    return field?.trimStart().split(/\s+/, 1)[0]
+  }
+
+  const hasModelField = (modelName: string, fieldName: string) =>
+    getModelFieldName(modelName, fieldName) !== undefined
+
+  const hasModelRelationField = (modelName: string, fieldName: string) =>
+    models[modelName].relationFields.some((field) =>
+      field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fieldName.toLowerCase(),
+    )
+
+  const isModelFieldNameTaken = (modelName: string, fieldName: string) =>
+    hasModelField(modelName, fieldName) || hasModelRelationField(modelName, fieldName)
+
+  const allocateScalarFieldName = (modelName: string, fieldName: string) => {
+    if (!isModelFieldNameTaken(modelName, fieldName)) return fieldName
+    let candidate = `${fieldName}_fk`
+    let suffix = 2
+    while (isModelFieldNameTaken(modelName, candidate)) {
+      candidate = `${fieldName}_fk_${suffix}`
+      suffix += 1
+    }
+    return candidate
+  }
+
+  const allocateRelationFieldName = (modelName: string, fieldName: string) => {
+    if (!isModelFieldNameTaken(modelName, fieldName)) return fieldName
+    let candidate = `${fieldName}_relation`
+    let suffix = 2
+    while (isModelFieldNameTaken(modelName, candidate)) {
+      candidate = `${fieldName}_relation_${suffix}`
+      suffix += 1
+    }
+    return candidate
+  }
+
   // Initialize models and fields
   for (const n of nodes) {
     const modelName = capitalize(getNodeName(n))
@@ -101,16 +144,27 @@ export function generatePrismaSchema(
       // "updated at" (including variants with underscores/dashes), emit a
       // standardized Prisma field: `createdAt DateTime? @default(now())` or
       // `updatedAt DateTime? @default(now()) @updatedAt` and skip other
-      // modifiers.
-      if (prismaType === 'DateTime') {
+      // modifiers. Primary keys keep their original field handling so the
+      // model cannot lose its only unique criterion.
+      if (prismaType === 'DateTime' && !f.pk) {
         if (/created\s*at|createdat|created_at/.test(normalized)) {
-          line = `  createdAt DateTime? @default(now())`
+          const timestampFieldName = !hasModelField(modelName, 'createdAt')
+            ? 'createdAt'
+            : (f.name.toLowerCase() !== 'createdat' && !hasModelField(modelName, f.name)
+                ? f.name
+                : allocateScalarFieldName(modelName, 'createdAt'))
+          line = `  ${timestampFieldName} DateTime? @default(now())`
           models[modelName].fields.push(line)
           continue
         }
 
         if (/updated\s*at|updatedat|updated_at/.test(normalized)) {
-          line = `  updatedAt DateTime? @default(now()) @updatedAt`
+          const timestampFieldName = !hasModelField(modelName, 'updatedAt')
+            ? 'updatedAt'
+            : (f.name.toLowerCase() !== 'updatedat' && !hasModelField(modelName, f.name)
+                ? f.name
+                : allocateScalarFieldName(modelName, 'updatedAt'))
+          line = `  ${timestampFieldName} DateTime? @default(now()) @updatedAt`
           models[modelName].fields.push(line)
           continue
         }
@@ -181,36 +235,28 @@ export function generatePrismaSchema(
     }
   }
 
-  const getModelFieldIndex = (modelName: string, fieldName: string) =>
-    models[modelName].fields.findIndex((field) =>
-      field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fieldName.toLowerCase(),
-    )
-
-  const getModelFieldName = (modelName: string, fieldName: string) => {
-    const field = models[modelName].fields[getModelFieldIndex(modelName, fieldName)]
-    return field?.trimStart().split(/\s+/, 1)[0]
-  }
-
-  const hasModelField = (modelName: string, fieldName: string) =>
-    getModelFieldName(modelName, fieldName) !== undefined
-
-  const ensureUniqueModelField = (modelName: string, fieldName: string, type: string) => {
-    const fieldIndex = getModelFieldIndex(modelName, fieldName)
-    if (fieldIndex === -1) {
-      models[modelName].fields.push(`  ${fieldName} ${type} @unique`)
-      return fieldName
-    }
-
-    const field = models[modelName].fields[fieldIndex]
-    const tokens = field?.trimStart().split(/\s+/)
-    // Keep the foreign key type aligned with the referenced primary key so the
-    // generated schema stays valid when the field already existed.
+  const normalizeModelFieldType = (modelName: string, fieldIndex: number, type: string) => {
+    const tokens = models[modelName].fields[fieldIndex]?.trimStart().split(/\s+/)
     if (tokens && tokens.length >= 2 && tokens[1] !== type) {
       tokens[1] = type
       models[modelName].fields[fieldIndex] = `  ${tokens.join(' ')}`
     }
-    if (field && !field.includes('@id') && !field.includes('@unique')) {
-      models[modelName].fields[fieldIndex] = `${field} @unique`
+  }
+
+  const ensureUniqueModelField = (modelName: string, fieldName: string, type: string) => {
+    const fieldIndex = getModelFieldIndex(modelName, fieldName)
+    if (fieldIndex === -1) {
+      const uniqueFieldName = allocateScalarFieldName(modelName, fieldName)
+      models[modelName].fields.push(`  ${uniqueFieldName} ${type} @unique`)
+      return uniqueFieldName
+    }
+
+    // Keep the foreign key type aligned with the referenced primary key so the
+    // generated schema stays valid when the field already existed.
+    normalizeModelFieldType(modelName, fieldIndex, type)
+    const updatedField = models[modelName].fields[fieldIndex]
+    if (updatedField && !updatedField.includes('@id') && !updatedField.includes('@unique')) {
+      models[modelName].fields[fieldIndex] = `${updatedField} @unique`
     }
     return getModelFieldName(modelName, fieldName) ?? fieldName
   }
@@ -245,30 +291,31 @@ export function generatePrismaSchema(
         const sourceForeignKeyName = junctionForeignKeyFields.includes(srcPkName)
           ? srcPkName
           : `${getNodeName(src)}_id`
-        models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${sourceForeignKeyName}], references: [${srcPkName}])`)
-        models[srcModel].relationFields.push(`  ${pluralizeRelationName(getNodeName(tgt))} ${tgtModel}[]`)
+        const targetRelationName = allocateRelationFieldName(tgtModel, getNodeName(src))
+        models[tgtModel].relationFields.push(`  ${targetRelationName} ${srcModel} @relation(fields: [${sourceForeignKeyName}], references: [${srcPkName}])`)
+        const inverseRelationName = allocateRelationFieldName(srcModel, pluralizeRelationName(getNodeName(tgt)))
+        models[srcModel].relationFields.push(`  ${inverseRelationName} ${tgtModel}[]`)
       } else {
+        let relationForeignKeyName: string
         if (!hasModelField(tgtModel, fkName)) {
-          models[tgtModel].fields.push(`  ${fkName} ${srcPkType}`)
-          const fkIndexLine = `  @@index([${fkName}])`
+          const newFieldName = allocateScalarFieldName(tgtModel, fkName)
+          models[tgtModel].fields.push(`  ${newFieldName} ${srcPkType}`)
+          const fkIndexLine = `  @@index([${newFieldName}])`
           if (!models[tgtModel].constraints.includes(fkIndexLine)) {
             models[tgtModel].constraints.push(fkIndexLine)
           }
+          relationForeignKeyName = newFieldName
         } else {
           // The relation foreign key must share the type of the referenced primary
           // key; normalize an existing field so generated schemas stay valid.
-          const fkFieldIndex = models[tgtModel].fields.findIndex(
-            (field) => field.trimStart().split(/\s+/, 1)[0]?.toLowerCase() === fkName.toLowerCase(),
-          )
-          const fkTokens = models[tgtModel].fields[fkFieldIndex]?.trimStart().split(/\s+/)
-          if (fkTokens && fkTokens.length >= 2 && fkTokens[1] !== srcPkType) {
-            fkTokens[1] = srcPkType
-            models[tgtModel].fields[fkFieldIndex] = `  ${fkTokens.join(' ')}`
-          }
+          const fkFieldIndex = getModelFieldIndex(tgtModel, fkName)
+          normalizeModelFieldType(tgtModel, fkFieldIndex, srcPkType)
+          relationForeignKeyName = getModelFieldName(tgtModel, fkName) ?? fkName
         }
-        const relationForeignKeyName = getModelFieldName(tgtModel, fkName) ?? fkName
-        models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
-        models[srcModel].relationFields.push(`  ${pluralizeRelationName(getNodeName(tgt))} ${tgtModel}[]`)
+        const targetRelationName = allocateRelationFieldName(tgtModel, getNodeName(src))
+        models[tgtModel].relationFields.push(`  ${targetRelationName} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
+        const inverseRelationName = allocateRelationFieldName(srcModel, pluralizeRelationName(getNodeName(tgt)))
+        models[srcModel].relationFields.push(`  ${inverseRelationName} ${tgtModel}[]`)
       }
     } else if (relationType === 'one-to-one') {
       const srcFields = getNodeData(src).fields ?? []
@@ -278,11 +325,15 @@ export function generatePrismaSchema(
 
       const fkName = `${getNodeName(src)}_id`
       const relationForeignKeyName = ensureUniqueModelField(tgtModel, fkName, srcPkType)
-      models[tgtModel].relationFields.push(`  ${getNodeName(src)} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
-      models[srcModel].relationFields.push(`  ${getNodeName(tgt)} ${tgtModel}?`)
+      const targetRelationName = allocateRelationFieldName(tgtModel, getNodeName(src))
+      models[tgtModel].relationFields.push(`  ${targetRelationName} ${srcModel} @relation(fields: [${relationForeignKeyName}], references: [${srcPkName}])`)
+      const sourceRelationName = allocateRelationFieldName(srcModel, getNodeName(tgt))
+      models[srcModel].relationFields.push(`  ${sourceRelationName} ${tgtModel}?`)
     } else if (relationType === 'many-to-many') {
-      models[srcModel].relationFields.push(`  ${getNodeName(tgt)}s ${tgtModel}[]`)
-      models[tgtModel].relationFields.push(`  ${getNodeName(src)}s ${srcModel}[]`)
+      const sourceRelationName = allocateRelationFieldName(srcModel, `${getNodeName(tgt)}s`)
+      const targetRelationName = allocateRelationFieldName(tgtModel, `${getNodeName(src)}s`)
+      models[srcModel].relationFields.push(`  ${sourceRelationName} ${tgtModel}[]`)
+      models[tgtModel].relationFields.push(`  ${targetRelationName} ${srcModel}[]`)
     }
   }
 

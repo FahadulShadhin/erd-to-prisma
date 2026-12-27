@@ -118,7 +118,7 @@ When changing persisted shapes:
 Important invariants:
 
 - Model names are capitalized from table names.
-- Field names and relation fields are emitted directly except for documented timestamp normalization.
+- Field names and relation fields are emitted directly except for documented timestamp normalization and deterministic collision suffixes when generated names conflict.
 - Referenced enums only are included in the generated schema.
 - Primary-key strategies map to `@id` plus `autoincrement()`, `cuid()`, or `uuid()` where applicable.
 - One-to-one and one-to-many relations add foreign-key fields and relation fields.

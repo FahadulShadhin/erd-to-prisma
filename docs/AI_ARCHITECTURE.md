@@ -137,24 +137,29 @@ The API streams application-level progress over SSE: looking up relevant
 database guidance, checking the current ERD, generating either a diagram or a
 discussion response, and validating that result. For diagram requests, the
 browser then reports Prisma schema generation and validation as separate steps.
-The chat shows these as a line-by-line checklist with a spinner for the active
-step and completed marks for finished steps. These messages describe work the
+In development builds, the chat shows these as a line-by-line checklist with a
+spinner for the active step and completed marks for finished steps. Production
+builds show only a compact generating indicator so internal progress labels and
+diagram diffs are not exposed in the chat. These messages describe work the
 application performs; they do not expose or claim access to private model
 reasoning.
 
 While a generation step is active, the API emits progress events that carry the
-running response content length and the accumulated response content. The chat
-uses the content length to show an approximate token count on the active design
-or discussion step, and renders the accumulated content in a scrollable preview
-while the design step is active, so the long-running generation phase shows live
-activity instead of a static perpetual spinner.
+running response content length and the accumulated response content. In
+development builds, the chat uses the content length to show an approximate
+token count on the active design or discussion step, and renders the accumulated
+content in a scrollable preview while the design step is active, so the
+long-running generation phase shows live activity instead of a static perpetual
+spinner.
 
 Before a generated diagram is applied, the browser uses the normal Prisma
 generator to produce `schema.prisma` and submits that text to
 `POST /api/ai/validate-schema`. The API runs the Prisma CLI validator in a
 temporary directory with a placeholder datasource URL; it does not connect to
 the database or execute migrations. Invalid output is shown in chat and is not
-applied. The endpoint is same-origin, rate-limited, and bounds the schema size.
+applied. Transient CLI execution failures and timeouts are retried once and then
+reported as validation service unavailability rather than as an invalid schema.
+The endpoint is same-origin, rate-limited, and bounds the schema size.
 
 The documentation lookup uses concise locally maintained summaries associated
 with official Prisma, PostgreSQL, and Microsoft Learn references; the
