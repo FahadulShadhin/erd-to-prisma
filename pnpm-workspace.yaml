@@ -2,4 +2,6 @@ packages:
   - server
 
 allowBuilds:
+  '@prisma/engines': true
   esbuild: true
+  prisma: true

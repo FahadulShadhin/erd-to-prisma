@@ -15,7 +15,8 @@ pnpm lint
 pnpm build
 ```
 
-The Vite development server normally runs at `http://localhost:5173`.
+The Vite development server normally runs at
+`http://localhost:5173/web/` because the app uses `/web/` as its base path.
 
 For a production build preview:
 
@@ -24,6 +25,11 @@ pnpm build
 pnpm preview
 ```
 
+Open `http://localhost:4173/web/`. To exercise the Express-served production
+build with the API, run `pnpm build && pnpm build:server` and then `pnpm start`
+with the server environment configured; open `http://localhost:3001/web` (or
+`http://localhost:$PORT/web`).
+
 Run the complete local stack in containers:
 
 ```bash
@@ -31,11 +37,11 @@ docker compose up --build
 ```
 
 This starts PostgreSQL, runs migrations, then starts the API and frontend.
-Open `http://localhost:8080`. GitHub login requires `GITHUB_CLIENT_ID` and
-`GITHUB_CLIENT_SECRET` from the shell or a root `.env` file, plus an OAuth
-callback URL of `http://localhost:8080/auth/github/callback`. Compose keeps
-both OAuth origins on port 8080; Nginx proxies requests to the API's internal
-port 3001.
+Open `http://localhost:8080/web` (the root redirects there). GitHub login
+requires `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from the shell or a root
+`.env` file, plus an OAuth callback URL of
+`http://localhost:8080/auth/github/callback`. Compose keeps both OAuth origins
+on port 8080; Nginx proxies requests to the API's internal port 3001.
 
 Stop with `docker compose down`; the database volume remains. Use
 `docker compose down -v` only when you intend to remove the local database.

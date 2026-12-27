@@ -6,10 +6,10 @@ RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY server/package.json ./server/package.json
-RUN pnpm install --frozen-lockfile --filter @erd-to-prisma/server...
+RUN pnpm install --frozen-lockfile
 
-COPY server ./server
-RUN pnpm --filter @erd-to-prisma/server build
+COPY . .
+RUN pnpm build && pnpm build:server
 
 FROM node:22-alpine AS runtime
 
@@ -25,6 +25,7 @@ RUN pnpm install --prod --frozen-lockfile --filter @erd-to-prisma/server...
 
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/migrations ./server/migrations
+COPY --from=build /app/dist ./dist
 
 EXPOSE 3001
 

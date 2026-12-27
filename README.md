@@ -1,7 +1,6 @@
 # ERD to Prisma
 
-![Frontend: Netlify](https://img.shields.io/badge/Frontend-Netlify-00C7B7?logo=netlify&logoColor=white)
-![API: Render](https://img.shields.io/badge/API-Render-46E3B7?logo=render&logoColor=black)
+![Deployment: Render](https://img.shields.io/badge/Deployment-Render-46E3B7?logo=render&logoColor=black)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![React Flow](https://img.shields.io/badge/React_Flow-12-FF0072)](https://reactflow.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -43,12 +42,13 @@ GitHub accounts, and PostgreSQL-backed diagram storage.
 
 ## Architecture
 
-The frontend is a static React application, deployed separately from the
-Express API. The API handles GitHub OAuth, cookie-based sessions, and
+The frontend is a static React application served by the same Express process
+that hosts the API. The API handles GitHub OAuth, cookie-based sessions, and
 owner-scoped diagram operations; PostgreSQL stores identities, sessions, and
-diagrams.
+diagrams. In production, one Render web service serves the app at `/web` and
+the API from the service root.
 
-![Project architecture overview](docs/architecture-overview.png)
+![Project architecture overview](docs/architecture-overview.svg)
 
 See the [architecture guide](docs/ARCHITECTURE.md) for state ownership,
 persistence behavior, and generation details.
@@ -63,7 +63,7 @@ persistence behavior, and generation details.
 | Authentication | GitHub OAuth, Passport, HTTP-only session cookies |
 | Database | PostgreSQL, versioned SQL migrations |
 | Validation and exports | Zod, JSZip |
-| Deployment | Netlify static frontend, separate Node.js API, PostgreSQL |
+| Deployment | Render web service (Express API + `/web` static frontend), PostgreSQL |
 
 ## Run locally
 
@@ -78,9 +78,9 @@ pnpm install
 pnpm dev
 ```
 
-Open the URL printed by Vite, usually
-[http://localhost:5173](http://localhost:5173). The editor can be explored as a
-guest; GitHub login and cloud saving require the API and PostgreSQL setup below.
+Open [http://localhost:5173/web/](http://localhost:5173/web/) (the URL printed by
+Vite uses the `/web/` base path). The editor can be explored as a guest; GitHub
+login and cloud saving require the API and PostgreSQL setup below.
 
 ### Run the API and enable GitHub login
 
@@ -91,7 +91,7 @@ server-side values in `server/.env`:
 - `SESSION_SECRET` (at least 32 characters)
 - `GITHUB_CLIENT_ID`
 - `GITHUB_CLIENT_SECRET`
-- `APP_ORIGIN` (for example, `http://localhost:5173`)
+- `APP_ORIGIN` (for example, `http://localhost:5173`; an origin only, without `/web`)
 - `API_ORIGIN` (for example, `http://localhost:3001`)
 - Optional AI generation using Hugging Face: `HUGGINGFACE_API_KEY` (a token with
   Inference Providers permission). The default endpoint is Hugging Face and the
@@ -132,19 +132,36 @@ hosted inference charges but uses your Mac's resources.
 
 ## Deployment
 
-- **Frontend:** build with `pnpm build` and deploy the static `dist/` output
-  (the project is configured for Netlify). Set `VITE_API_BASE_URL` to the
-  public API origin.
-- **API:** deploy `server/` as a separate Node.js 22 service. Configure
-  `DATABASE_URL`, `SESSION_SECRET`, GitHub OAuth credentials, `APP_ORIGIN`,
-  `API_ORIGIN`, `NODE_ENV`, and any AI provider settings on the API host only.
-  A local LM Studio endpoint is reachable only by an API process running on
-  that same machine.
+The frontend and API deploy together as a single Render web service:
+
+- **Public URLs:** the app is served at
+  [https://erd-to-prisma.onrender.com/web](https://erd-to-prisma.onrender.com/web);
+  API routes remain at `https://erd-to-prisma.onrender.com/api/...`, OAuth routes
+  at `https://erd-to-prisma.onrender.com/auth/...`, and health checks at
+  `https://erd-to-prisma.onrender.com/healthz`. Requests to `/` redirect to
+  `/web/`. Netlify is no longer used.
+- **Render configuration:** use the repository root as the service root
+  directory with build command
+  `pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server`
+  and start command `pnpm start`. The committed `render.yaml` describes this
+  single-service setup. `pnpm build` writes the frontend to `dist/`, which the
+  Express server serves under `/web`.
+- **Environment variables:** set `NODE_ENV=production`, `DATABASE_URL`,
+  `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
+  `APP_ORIGIN=https://erd-to-prisma.onrender.com`, and
+  `API_ORIGIN=https://erd-to-prisma.onrender.com` on the Render service, plus
+  any optional AI provider settings. Leave `VITE_API_BASE_URL` unset (or set it
+  to the same origin) because the frontend calls `/api` and `/auth` on its own
+  origin. A local LM Studio endpoint is reachable only by an API process
+  running on that same machine.
 - **Database:** run `pnpm db:migrate` against the production database before
-  releasing API code that depends on a new migration.
+  releasing code that depends on a new migration.
 - **OAuth:** set the GitHub callback URL to
-  `<API_ORIGIN>/auth/github/callback`. Use same-site app/API domains where
-  possible, or configure cross-site cookies and origins deliberately.
+  `https://erd-to-prisma.onrender.com/auth/github/callback`. Successful sign-ins
+  return to `/web/`, and failed sign-ins return to `/web/?auth=github-failed`.
+  If you already have a Render service for the API, update its root directory,
+  build/start commands, origins, and callback redirect rather than creating a
+  second service.
 
 ### Run the full stack with Docker Compose
 
@@ -155,14 +172,14 @@ and serves the frontend through Nginx:
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The default local setup
-supports guest use; GitHub login needs real `GITHUB_CLIENT_ID` and
+Open [http://localhost:8080/web](http://localhost:8080/web). The default local
+setup supports guest use; GitHub login needs real `GITHUB_CLIENT_ID` and
 `GITHUB_CLIENT_SECRET` values supplied in the shell or a root `.env` file.
 Register the OAuth callback as
-`http://localhost:8080/auth/github/callback`. Open the app at port `8080`;
-Compose configures both OAuth origins to that address while Nginx proxies
-requests to the API's internal port `3001`. Compose's placeholder OAuth
-values and session secret are for local development only.
+`http://localhost:8080/auth/github/callback`. Compose configures both OAuth
+origins to that address while Nginx proxies requests to the API's internal port
+`3001`. Compose's placeholder OAuth values and session secret are for local
+development only.
 
 Stop the stack with `docker compose down`. The PostgreSQL volume is preserved;
 use `docker compose down -v` only when you intend to delete local database
@@ -176,6 +193,7 @@ data.
 | `pnpm dev:server` | Start the Express API in watch mode |
 | `pnpm build` | Type-check and build the frontend |
 | `pnpm build:server` | Build and type-check the API |
+| `pnpm start` | Serve the API and built frontend from `dist/` |
 | `pnpm db:migrate` | Apply PostgreSQL migrations |
 | `pnpm lint` | Run ESLint |
 | `pnpm preview` | Preview the production frontend build |

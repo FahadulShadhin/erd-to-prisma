@@ -16,7 +16,7 @@ pnpm install
 pnpm dev
 ```
 
-Open the Vite URL, normally `http://localhost:5173`.
+Open the Vite URL, normally `http://localhost:5173/web/`.
 
 To run the API, configure `server/.env` locally, apply the database migration
 with `pnpm db:migrate`, and start the server with `pnpm dev:server`. Never

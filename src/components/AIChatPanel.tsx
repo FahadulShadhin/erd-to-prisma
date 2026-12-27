@@ -488,76 +488,69 @@ export default function AIChatPanel({
           </div>
         ))}
         {loading && (
-          import.meta.env.DEV ? (
-            <div className="ai-chat-progress" role="status" aria-live="polite" aria-label="AI work progress">
-              <ol className="ai-chat-progress-list">
-                {progressSteps.map(({ id, label }, index) => {
-                  const status = index < activeProgressIndex
-                    ? 'complete'
-                    : index === activeProgressIndex && streamStage !== 'complete'
-                      ? 'active'
-                      : 'pending'
-                  const isDesignStep = (
-                    id === 'diagram_generation'
-                    || id === 'conversation_generation'
-                  ) && streamStage === id
-                  const isGenerating = isDesignStep
-                  const displayLabel = isGenerating && streamedContentLength > 0
-                    ? `${label} (${streamedTokens} tokens)`
-                    : label
-                  const subSteps = isDesignStep ? designSubSteps : null
-                  return (
-                    <li
-                      key={id}
-                      className={`ai-chat-progress-step is-${status}`}
-                      aria-current={status === 'active' ? 'step' : undefined}
-                    >
-                      {subSteps ? (
-                        <ol className="ai-chat-progress-sublist">
-                          {subSteps.map((subStep) => (
-                            <li
-                              key={subStep.id}
-                              className={`ai-chat-progress-substep is-${subStep.status}`}
-                            >
-                              <span className={`ai-chat-progress-indicator is-${subStep.status}`} aria-hidden="true" />
-                              <span>{subStep.status === 'active' && streamedContentLength > 0 ? `${subStep.label} (${streamedTokens} tokens)` : subStep.label}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
-                        <>
-                          <span className={`ai-chat-progress-indicator is-${status}`} aria-hidden="true" />
-                          <span>{displayLabel}</span>
-                        </>
-                      )}
-                    </li>
-                  )
-                })}
-              </ol>
-              {designStatusHint ? (
-                <p className="ai-chat-progress-status">
-                  {designStatusHint}
-                  <span className="ai-chat-progress-status-dots" aria-hidden="true">…</span>
-                </p>
-              ) : null}
-              {designPreview ? (
-                streamStage === 'conversation_generation' ? (
-                  <div className="ai-chat-progress-content ai-chat-progress-markdown">
-                    <Suspense fallback={<p className="ai-chat-progress-fallback">{designPreview}</p>}>
-                      <ReactMarkdown>{designPreview}</ReactMarkdown>
-                    </Suspense>
-                  </div>
-                ) : (
-                  <pre ref={(node: HTMLElement | null) => { designPreviewRef.current = node }} className="ai-chat-progress-content">{designPreview}</pre>
+          <div className="ai-chat-progress" role="status" aria-live="polite" aria-label="AI work progress">
+            <ol className="ai-chat-progress-list">
+              {progressSteps.map(({ id, label }, index) => {
+                const status = index < activeProgressIndex
+                  ? 'complete'
+                  : index === activeProgressIndex && streamStage !== 'complete'
+                    ? 'active'
+                    : 'pending'
+                const isDesignStep = (
+                  id === 'diagram_generation'
+                  || id === 'conversation_generation'
+                ) && streamStage === id
+                const isGenerating = isDesignStep
+                const displayLabel = isGenerating && streamedContentLength > 0
+                  ? `${label} (${streamedTokens} tokens)`
+                  : label
+                const subSteps = isDesignStep ? designSubSteps : null
+                return (
+                  <li
+                    key={id}
+                    className={`ai-chat-progress-step is-${status}`}
+                    aria-current={status === 'active' ? 'step' : undefined}
+                  >
+                    {subSteps ? (
+                      <ol className="ai-chat-progress-sublist">
+                        {subSteps.map((subStep) => (
+                          <li
+                            key={subStep.id}
+                            className={`ai-chat-progress-substep is-${subStep.status}`}
+                          >
+                            <span className={`ai-chat-progress-indicator is-${subStep.status}`} aria-hidden="true" />
+                            <span>{subStep.status === 'active' && streamedContentLength > 0 ? `${subStep.label} (${streamedTokens} tokens)` : subStep.label}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <>
+                        <span className={`ai-chat-progress-indicator is-${status}`} aria-hidden="true" />
+                        <span>{displayLabel}</span>
+                      </>
+                    )}
+                  </li>
                 )
-              ) : null}
-            </div>
-          ) : (
-            <div className="ai-chat-progress is-compact" role="status" aria-live="polite" aria-label="AI work progress">
-              <span className="ai-chat-progress-indicator is-active" aria-hidden="true" />
-              <span>Generating…</span>
-            </div>
-          )
+              })}
+            </ol>
+            {designStatusHint ? (
+              <p className="ai-chat-progress-status">
+                {designStatusHint}
+                <span className="ai-chat-progress-status-dots" aria-hidden="true">…</span>
+              </p>
+            ) : null}
+            {designPreview ? (
+              streamStage === 'conversation_generation' ? (
+                <div className="ai-chat-progress-content ai-chat-progress-markdown">
+                  <Suspense fallback={<p className="ai-chat-progress-fallback">{designPreview}</p>}>
+                    <ReactMarkdown>{designPreview}</ReactMarkdown>
+                  </Suspense>
+                </div>
+              ) : (
+                <pre ref={(node: HTMLElement | null) => { designPreviewRef.current = node }} className="ai-chat-progress-content">{designPreview}</pre>
+              )
+            ) : null}
+          </div>
         )}
         {pendingReplacement && (
           <section className="ai-chat-replacement" aria-label="Confirm diagram replacement">

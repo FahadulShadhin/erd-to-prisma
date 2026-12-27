@@ -1,10 +1,10 @@
 # Architecture
 
-![Project architecture overview](./architecture-overview.png)
+![Project architecture overview](./architecture-overview.svg)
 
 ## Overview
 
-ERD to Prisma is a Vite SPA with a separate Express API. React Flow provides the visual canvas; React state and `NodesContext` carry diagram mutations. The API handles GitHub authentication and stores user/provider identity, sessions, and user-owned diagrams in PostgreSQL.
+ERD to Prisma is a Vite SPA served under `/web` by the same Express application that hosts the API. React Flow provides the visual canvas; React state and `NodesContext` carry diagram mutations. The API handles GitHub authentication and stores user/provider identity, sessions, and user-owned diagrams in PostgreSQL.
 
 ## Main runtime flow
 
@@ -30,6 +30,9 @@ App
 ```
 
 The application is rendered from `src/main.tsx` and initialized in `src/App.tsx`.
+Vite uses `/web/` as its public base path in both development and production,
+so the browser app and its assets live under `/web` while API and OAuth requests
+remain at the origin root.
 
 ## State ownership
 
@@ -148,16 +151,15 @@ Keep class names and theme variables consistent across components. Both light an
 
 ## Build and deployment
 
-- Vite builds static assets to `dist/`, deployed independently (currently on Netlify).
-- `server/` is a Node.js 22+ TypeScript Express API deployed as a separate service.
+- Vite builds static assets to `dist/` using the `/web/` base path.
+- The Express API serves that static build at `/web` (and redirects `/` to `/web/`) in addition to the existing API routes at the origin root. Same-origin app/API hosting keeps session cookies same-site.
+- `server/` is a Node.js 22+ TypeScript Express API. Both the API and frontend deploy together as one Render web service at `https://erd-to-prisma.onrender.com`; `render.yaml` defines the build and start commands.
 - PostgreSQL stores application users, OAuth identities, and server sessions. Apply versioned SQL migrations with `pnpm db:migrate`.
-- Configure `VITE_API_BASE_URL` on the frontend and server-only OAuth/database/session settings on the API. Do not expose server credentials in the Vite build.
-- Use same-site app/API domains for cookie-based sessions, or configure the deployment proxy and cookies deliberately.
-- `pnpm build` runs `tsc -b` and `vite build`.
-- `pnpm build:server` type-checks and builds the API.
-- `Dockerfile` builds the frontend and serves it with Nginx.
-- `server/Dockerfile` builds and runs the API on Node.js 22.
-- `compose.yaml` starts PostgreSQL, runs migrations, starts the API, and serves the frontend on host port 8080.
-- `nginx.conf` serves the single-page application and proxies `/api/` and `/auth/` to the API service.
+- Leave `VITE_API_BASE_URL` unset for same-origin deployments, or set it deliberately if the frontend is built for another API origin. Keep server-only OAuth/database/session settings on the API; do not expose server credentials in the Vite build.
+- `pnpm build` runs `tsc -b` and `vite build`; `pnpm build:server` type-checks and builds the API; `pnpm start` runs the built API server.
+- `Dockerfile` builds the frontend and serves it from `/web` with Nginx.
+- `server/Dockerfile` builds the frontend and API and runs the single Node.js 22 service.
+- `compose.yaml` starts PostgreSQL, runs migrations, starts the API, and serves the frontend on host port 8080 under `/web`.
+- `nginx.conf` serves the single-page application under `/web` and proxies `/api/` and `/auth/` to the API service.
 
 Generated output and dependencies should not be committed for routine source changes.

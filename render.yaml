@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: erd-to-prisma
+    runtime: node
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server
+    startCommand: pnpm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_ORIGIN
+        value: https://erd-to-prisma.onrender.com
+      - key: API_ORIGIN
+        value: https://erd-to-prisma.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: HUGGINGFACE_API_KEY
+        sync: false

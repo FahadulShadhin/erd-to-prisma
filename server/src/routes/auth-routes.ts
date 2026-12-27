@@ -10,7 +10,8 @@ const githubLoginLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 })
-const failedGitHubLoginUrl = new URL('/?auth=github-failed', config.APP_ORIGIN).toString()
+const frontendUrl = new URL('/web/', config.APP_ORIGIN).toString()
+const failedGitHubLoginUrl = `${frontendUrl}?auth=github-failed`
 const sessionCookieName = 'erd_to_prisma.sid'
 
 router.get('/auth/github', githubLoginLimiter, passport.authenticate('github'))
@@ -20,7 +21,7 @@ router.get(
   githubLoginLimiter,
   passport.authenticate('github', { failureRedirect: failedGitHubLoginUrl }),
   (_request, response) => {
-    response.redirect(config.APP_ORIGIN)
+    response.redirect(frontendUrl)
   },
 )
 
@@ -61,7 +62,7 @@ router.post('/api/auth/logout', (request, response, next) => {
       response.clearCookie(sessionCookieName, {
         httpOnly: true,
         secure: config.NODE_ENV === 'production',
-        sameSite: config.NODE_ENV === 'production' ? 'none' : 'lax',
+        sameSite: 'lax',
         path: '/',
       })
       response.status(204).end()
