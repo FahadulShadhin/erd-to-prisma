@@ -5,6 +5,7 @@ import type {
   AIQualityFinding,
   AIBackendStreamStage,
   AIProgressMode,
+  AIToolEvent,
   Field,
 } from '../types'
 
@@ -88,10 +89,22 @@ function isAIStreamStage(value: unknown): value is AIBackendStreamStage {
     || value === 'conversation_generation'
     || value === 'diagram_validation'
     || value === 'conversation_validation'
+    || value === 'prisma_generation'
+    || value === 'prisma_validation'
 }
 
 function isAIProgressMode(value: unknown): value is AIProgressMode {
   return value === 'conversation' || value === 'diagram'
+}
+
+function isAIToolEvent(value: unknown): value is AIToolEvent {
+  return isRecord(value)
+    && typeof value.id === 'number'
+    && typeof value.tool === 'string'
+    && (value.status === 'started' || value.status === 'completed' || value.status === 'failed')
+    && typeof value.iteration === 'number'
+    && (!('summary' in value) || typeof value.summary === 'string')
+    && (!('durationMs' in value) || typeof value.durationMs === 'number')
 }
 
 async function getErrorMessage(response: Response, fallback: string): Promise<string> {
@@ -108,6 +121,7 @@ async function readGenerationStream(
   response: Response,
   onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
   onProgress?: (stage: AIBackendStreamStage, mode: AIProgressMode, contentLength: number, content: string) => void,
+  onToolEvent?: (event: AIToolEvent) => void,
 ): Promise<AIGenerationResult> {
   const reader = response.body?.getReader()
   if (!reader) throw new Error('The AI service did not return a readable response stream.')
@@ -140,6 +154,17 @@ async function readGenerationStream(
     }
     if (event.type === 'progress' && isAIStreamStage(event.stage) && isAIProgressMode(event.mode) && typeof event.contentLength === 'number' && typeof event.content === 'string') {
       onProgress?.(event.stage, event.mode, event.contentLength, event.content)
+      return
+    }
+    if (event.type === 'tool' && isAIToolEvent(event.event)) {
+      onToolEvent?.({
+        id: event.event.id,
+        tool: event.event.tool,
+        status: event.event.status,
+        iteration: event.event.iteration,
+        ...(event.event.summary !== undefined ? { summary: event.event.summary } : {}),
+        ...(event.event.durationMs !== undefined ? { durationMs: event.event.durationMs } : {}),
+      })
       return
     }
     if (event.type === 'result' && isAIGenerationResult(event.result)) {
@@ -203,6 +228,7 @@ export async function generateAIResponse(
   signal?: AbortSignal,
   onStage?: (stage: AIBackendStreamStage, mode: AIProgressMode) => void,
   onProgress?: (stage: AIBackendStreamStage, mode: AIProgressMode, contentLength: number, content: string) => void,
+  onToolEvent?: (event: AIToolEvent) => void,
 ): Promise<AIGenerationResult> {
   const response = await fetch(`${apiBaseUrl}/api/ai/generate`, {
     method: 'POST',
@@ -219,7 +245,7 @@ export async function generateAIResponse(
   }
 
   if (response.headers.get('content-type')?.includes('text/event-stream')) {
-    return readGenerationStream(response, onStage, onProgress)
+    return readGenerationStream(response, onStage, onProgress, onToolEvent)
   }
 
   const result: unknown = await response.json()

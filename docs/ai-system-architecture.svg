@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1120" viewBox="0 0 1800 1120" role="img" aria-labelledby="title description">
   <title id="title">AI ERD generation high-level system architecture</title>
-  <desc id="description">Guest and signed-in users access AI chat in the browser. The Express API validates requests and model output, calls a configured model provider, then returns validated diagram data to the canvas. GitHub sign-in is only used for optional diagram persistence.</desc>
+  <desc id="description">Guest and signed-in users access AI chat in the browser. The Express API validates requests, exposes bounded ERD, documentation, and Prisma validation tools to the model in a capped tool loop, validates model output, runs a server-side Prisma schema gate, then returns only gated diagram data to the canvas. GitHub sign-in is only used for optional diagram persistence.</desc>
   <defs>
     <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
       <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
@@ -39,7 +39,7 @@
 
   <rect width="1800" height="1120" fill="#fdf6e3"/>
   <text class="title" x="60" y="66">AI ERD generation — high-level system architecture</text>
-  <text class="subtitle" x="60" y="101">The model returns advice or schema data; the application validates diagrams and lays out the canvas. Sign-in is only needed to save diagrams.</text>
+  <text class="subtitle" x="60" y="101">The model calls bounded tools for ERD checks, documentation, and Prisma validation; the server gates schemas before the canvas updates.</text>
 
   <g transform="translate(1260 92)">
     <path d="M0 0H44" class="arrow-blue"/>
@@ -64,7 +64,7 @@
 
   <rect class="card-green" x="90" y="555" width="440" height="90" rx="10"/>
   <text class="card-title" x="112" y="589">Display reply / apply ERD</text>
-  <text class="card-copy" x="112" y="616">Conversation stays in chat; diagrams update canvas</text>
+  <text class="card-copy" x="112" y="616">Tool activity in chat; gated diagrams update canvas</text>
 
   <rect class="card" x="90" y="685" width="205" height="76" rx="10"/>
   <text class="card-title" x="111" y="717">React Flow</text>
@@ -86,19 +86,19 @@
 
   <rect class="card" x="680" y="245" width="500" height="76" rx="10"/>
   <text class="card-title" x="702" y="276">AI generation route</text>
-  <text class="card-copy" x="702" y="300">Same-origin check · 5 requests/hour · guests allowed</text>
+  <text class="card-copy" x="702" y="300">Same-origin check · 60 requests/hour · guests allowed</text>
 
   <rect class="card" x="680" y="375" width="500" height="76" rx="10"/>
   <text class="card-title" x="702" y="406">Prompt construction</text>
   <text class="card-copy" x="702" y="430">Task contract + conversation + current diagram</text>
 
   <rect class="card-purple" x="680" y="505" width="500" height="80" rx="10"/>
-  <text class="card-title" x="702" y="538">OpenAI-compatible client</text>
-  <text class="card-copy" x="702" y="562">Streams model output; declares no tools</text>
+  <text class="card-title" x="702" y="538">Model client + bounded tool loop</text>
+  <text class="card-copy" x="702" y="562">Up to 3 rounds · 8 calls · 25s/tool · no-tools fallback</text>
 
   <rect class="card-green" x="680" y="640" width="500" height="76" rx="10"/>
-  <text class="card-title" x="702" y="671">Parse and validate JSON</text>
-  <text class="card-copy" x="702" y="695">Strict response shape + diagram checks</text>
+  <text class="card-title" x="702" y="671">Validate ERD + Prisma gate</text>
+  <text class="card-copy" x="702" y="695">Strict Zod checks · server prisma validate gate</text>
 
   <rect x="680" y="745" width="500" height="42" rx="8" fill="#fbf7ec" stroke="#c4b89e" stroke-width="1.25" stroke-dasharray="6 4"/>
   <text class="small" x="702" y="771">AI_BASE_URL · AI_MODEL · server-only API key</text>
@@ -132,9 +132,9 @@
   <text class="card-copy" x="1352" y="533">gpt-oss-20b via local /v1 endpoint</text>
 
   <rect x="1330" y="616" width="380" height="112" rx="10" fill="#fffcf3" stroke="#bac98c" stroke-width="1.5"/>
-  <text class="card-title" x="1352" y="650">Provider returns streamed text</text>
-  <text class="card-copy" x="1352" y="677">Advice or logical ERD JSON; only</text>
-  <text class="card-copy" x="1352" y="700">validated diagrams update the canvas.</text>
+  <text class="card-title" x="1352" y="650">Returns text or tool calls</text>
+  <text class="card-copy" x="1352" y="677">Tool loop with no-tools fallback; only</text>
+  <text class="card-copy" x="1352" y="700">Prisma-gated diagrams reach the canvas.</text>
 
   <path class="arrow-blue" d="M1180 535H1322"/>
   <text class="line-label label-blue" x="1191" y="524">inference</text>

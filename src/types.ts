@@ -56,10 +56,18 @@ export type AIStreamStage =
   | 'prisma_validation'
   | 'complete'
 
-export type AIBackendStreamStage = Exclude<
-  AIStreamStage,
-  'prisma_generation' | 'prisma_validation' | 'complete'
->
+export type AIBackendStreamStage = Exclude<AIStreamStage, 'complete'>
+
+export type AIToolEventStatus = 'started' | 'completed' | 'failed'
+
+export interface AIToolEvent {
+  id: number
+  tool: string
+  status: AIToolEventStatus
+  iteration: number
+  summary?: string
+  durationMs?: number
+}
 
 export interface AIStreamProgressEvent {
   type: 'progress'

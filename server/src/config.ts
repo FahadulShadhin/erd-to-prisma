@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { z } from 'zod'
+import { DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL, resolveAIProviderConfig } from './ai/provider-config.js'
 
 const originSchema = z
   .string()
@@ -16,8 +17,6 @@ const aiBaseUrlSchema = z.string().url().refine((value) => {
   const parsed = new URL(value)
   return parsed.protocol === 'http:' || parsed.protocol === 'https:'
 }, 'Must be an HTTP(S) URL')
-const huggingFaceBaseUrl = 'https://router.huggingface.co/v1'
-
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
@@ -27,10 +26,10 @@ const environmentSchema = z.object({
   GITHUB_CLIENT_SECRET: z.string().min(1),
   APP_ORIGIN: originSchema,
   API_ORIGIN: originSchema,
-  AI_BASE_URL: aiBaseUrlSchema.default(huggingFaceBaseUrl),
+  AI_BASE_URL: aiBaseUrlSchema.default(DEFAULT_AI_BASE_URL),
   AI_API_KEY: z.string().default(''),
   HUGGINGFACE_API_KEY: z.string().default(''),
-  AI_MODEL: z.string().min(1).default('openai/gpt-oss-20b:cheapest'),
+  AI_MODEL: z.string().min(1).default(DEFAULT_AI_MODEL),
   AI_ENABLED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
 })
 
@@ -46,12 +45,11 @@ if (!environment.success) {
 }
 
 export const config = environment.data
-const aiApiKey = config.AI_API_KEY
-  || (config.AI_BASE_URL === huggingFaceBaseUrl ? config.HUGGINGFACE_API_KEY : '')
 
-export const aiProviderConfig = {
-  enabled: config.AI_ENABLED && aiApiKey.length > 0,
-  apiKey: aiApiKey,
-  baseURL: config.AI_BASE_URL,
-  model: config.AI_MODEL,
-}
+export const aiProviderConfig = resolveAIProviderConfig({
+  AI_BASE_URL: config.AI_BASE_URL,
+  AI_API_KEY: config.AI_API_KEY,
+  HUGGINGFACE_API_KEY: config.HUGGINGFACE_API_KEY,
+  AI_MODEL: config.AI_MODEL,
+  AI_ENABLED: String(config.AI_ENABLED),
+})

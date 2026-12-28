@@ -12,7 +12,9 @@
 pnpm install
 pnpm dev
 pnpm lint
+pnpm test
 pnpm build
+pnpm build:server
 ```
 
 The Vite development server normally runs at
@@ -45,6 +47,35 @@ on port 8080; Nginx proxies requests to the API's internal port 3001.
 
 Stop with `docker compose down`; the database volume remains. Use
 `docker compose down -v` only when you intend to remove the local database.
+
+## Automated tests and AI evals
+
+```bash
+pnpm test
+pnpm eval:ai
+```
+
+- `pnpm test` type-checks the test configuration and runs Vitest. It covers
+  ERD-to-Prisma generation, AI diagram conversion, server validation and
+  routes, real `prisma validate` execution, the bounded tool loop, the server
+  Prisma gate, and the eval validators. No database or provider key is needed;
+  Prisma validation tests spawn the local Prisma CLI with a temporary schema.
+- `pnpm eval:ai` runs the 32-case golden prompt suite in offline replay mode.
+  The deterministic replay client exercises the real tool loop, server Prisma
+  generator, validators, and `prisma validate` gate without calling a provider.
+- `pnpm eval:ai:live` runs the same suite against a live OpenAI-compatible
+  provider. Set `AI_API_KEY` (or `HUGGINGFACE_API_KEY` for the default
+  endpoint), and optionally pass `--base-url`, `--model`, `--category`,
+  `--limit`, `--json`, and per-million pricing flags. The CLI reads keys from
+  the process environment only and never prints their values.
+- Results appear in the console and can be written with `--json`. The README
+  tables show the latest offline baseline and how to publish a live row.
+- Run a focused test file with `pnpm exec vitest run server/test/ai-tools.test.ts`
+  (or another path); `pnpm test` type-checks all tests before running Vitest.
+- Continuous integration in `.github/workflows/ci.yml` runs
+  `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build`, and
+  `pnpm build:server` on Node 22 with pnpm 10 for pushes to `main` and pull
+  requests.
 
 ## Manual feature smoke tests
 
@@ -95,9 +126,27 @@ Stop with `docker compose down`; the database volume remains. Use
 3. Confirm local diagram data is offered for explicit import and never replaces
    cloud data automatically.
 
+### AI chat tools, gate, and recovery
+
+1. With a provider configured (or LM Studio running with a token), open Chat
+   and send an update request. Confirm the progress checklist shows diagram
+   generation and validation, that tool activity lines appear under the
+   checklist when tools run, and that the diagram changes only after the
+   Prisma schema validation step completes.
+2. Send a discussion prompt such as asking for improvement suggestions.
+   Confirm the conversation steps appear, no canvas edit occurs, and tool
+   activity still renders without blocking the reply.
+3. Send an explicit delete request and confirm only the requested table and
+   its connected relationships are removed.
+4. If a generated schema fails validation or the provider returns an error,
+   confirm the error appears in chat and the existing diagram remains
+   unchanged.
+
 ## Before submitting
 
 - `pnpm lint`
+- `pnpm test`
 - `pnpm build`
+- `pnpm build:server`
 - Relevant manual smoke test
 - Review the diff for generated or dependency artifacts

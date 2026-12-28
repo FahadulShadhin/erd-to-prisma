@@ -6,70 +6,45 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7F5AA6)](LICENSE)
-<!-- [![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/) -->
-<!-- [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/) -->
 
 Design a relational data model visually, then turn it into a Prisma schema.
 
 ![ERD design](public/Screenshot%202026-12-02%20at%208.16.58 PM.png)
 ![Prisma schema](public/Screenshot%202026-12-02%20at%208.37.55 PM.png)
 
-## Project overview
+## Features
 
-ERD to Prisma is a browser-based modeling tool for developers who want to move
-from an entity relationship diagram to application-ready Prisma output. It
-combines an interactive React Flow canvas with schema generation, optional
-GitHub accounts, and PostgreSQL-backed diagram storage.
-
-### What it can do
-
-- **Model visually:** create entities, edit fields and enums, and connect
-  entities with one-to-one, one-to-many, and many-to-many relationships.
-- **Generate Prisma:** translate entities, field types, keys, constraints,
-  enums, and relationships into a `schema.prisma` file.
-- **Scaffold a project:** download a generated Express + Prisma starter in
-  JavaScript or TypeScript, including the schema and project structure.
-- **Generate an ERD with AI as a guest:** describe an application, review
-  generated tables and relationships, then add them to the current diagram.
-- **Save diagrams to an account:** sign in with GitHub to create, edit, rename,
-  switch, and delete diagrams that persist in PostgreSQL. Sign-in is only
-  required for account-backed diagram saving.
-- **Keep account data isolated:** the API scopes diagram operations to the
-  authenticated user and uses version checks to reject stale updates.
-- **Work as a guest:** diagrams are temporary until you sign in to save them.
-  Browser storage is used as a per-user cache for confirmed cloud data, not as
-  the source of truth.
+- **Visual ERD editor:** entities, fields, enums, and 1:1, 1:N, or N:N relations on a React Flow canvas.
+- **Prisma output:** generate `schema.prisma` from the current diagram.
+- **Express starter:** download a generated Express + Prisma project in JavaScript or TypeScript.
+- **AI generation:** describe changes in chat. The model can call three server-side tools — `analyze_diagram`, `search_documentation`, and `validate_prisma_schema` — in a bounded loop (max 3 rounds, 8 calls, 25s per tool). Diagram results must pass a server-side `prisma validate` gate before being applied; providers that reject tool calling fall back to one request with deterministic context.
+- **Accounts:** GitHub sign-in saves diagrams per user in PostgreSQL. Guests can edit and use AI without signing in; for signed-in users, PostgreSQL is the source of truth and browser storage is a cache.
+- **Tests and evals:** Vitest + Supertest suite, GitHub Actions CI, and a 32-case golden AI eval suite with offline replay and live modes.
 
 ## Architecture
 
-The frontend is a static React application served by the same Express process
-that hosts the API. The API handles GitHub OAuth, cookie-based sessions, and
-owner-scoped diagram operations; PostgreSQL stores identities, sessions, and
-diagrams. In production, one Render web service serves the app at `/web` and
-the API from the service root.
+The Express API serves the built React app under `/web`, handles GitHub OAuth, and stores identities, sessions, and owner-scoped diagrams in PostgreSQL. The same API owns the AI tool loop, server-side Prisma validation gate, and eval harness.
 
 ![Project architecture overview](docs/architecture-overview.svg)
 
-See the [architecture guide](docs/ARCHITECTURE.md) for state ownership,
-persistence behavior, and generation details.
+See [Architecture](docs/ARCHITECTURE.md) and [AI architecture](docs/AI_ARCHITECTURE.md).
 
-## Technology
+## Tech stack
 
-| Area | Technologies |
+| Area | Stack |
 | --- | --- |
-| Frontend | React 19, TypeScript 5.9, Vite 7 |
-| Diagram editor | React Flow 12 |
-| API | Node.js 22, Express 5, TypeScript |
-| Authentication | GitHub OAuth, Passport, HTTP-only session cookies |
-| Database | PostgreSQL, versioned SQL migrations |
-| Validation and exports | Zod, JSZip |
-| Deployment | Render web service (Express API + `/web` static frontend), PostgreSQL |
+| Frontend | React 19, TypeScript 5.9, Vite 7, React Flow 12 |
+| API | Node.js 22+, Express 5, TypeScript |
+| Auth and database | GitHub OAuth, Passport, HTTP-only session cookies, PostgreSQL |
+| Validation and exports | Zod, JSZip, Prisma CLI (`prisma validate`) |
+| AI | OpenAI-compatible SDK, bounded tool loop, server Prisma generator port |
+| Testing | Vitest, Supertest, GitHub Actions CI, golden AI evals |
+| Deployment | Single Render web service, Docker Compose |
+| Package manager | pnpm |
 
 ## Run locally
 
-### Start the frontend
-
-Requirements: Node.js 22 or later and pnpm.
+Requires Node.js 22+ and pnpm.
 
 ```bash
 git clone https://github.com/FahadulShadhin/erd-to-prisma.git
@@ -78,114 +53,92 @@ pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:5173/web/](http://localhost:5173/web/) (the URL printed by
-Vite uses the `/web/` base path). The editor can be explored as a guest; GitHub
-login and cloud saving require the API and PostgreSQL setup below.
+Open `http://localhost:5173/web/`. The editor works as a guest without the API; sign-in, cloud saving, and AI require it.
 
-### Run the API and enable GitHub login
+### API setup
 
-The API is a separate process. Start PostgreSQL, then configure these
-server-side values in `server/.env`:
+Start PostgreSQL and create `server/.env` with these required values:
 
 - `DATABASE_URL`
-- `SESSION_SECRET` (at least 32 characters)
+- `SESSION_SECRET` (minimum 32 characters)
 - `GITHUB_CLIENT_ID`
 - `GITHUB_CLIENT_SECRET`
-- `APP_ORIGIN` (for example, `http://localhost:5173`; an origin only, without `/web`)
-- `API_ORIGIN` (for example, `http://localhost:3001`)
-- Optional AI generation using Hugging Face: `HUGGINGFACE_API_KEY` (a token with
-  Inference Providers permission). The default endpoint is Hugging Face and the
-  default open-weight model is `openai/gpt-oss-20b:cheapest`.
-- Optional AI settings: `AI_BASE_URL` changes the OpenAI-compatible endpoint,
-  `AI_API_KEY` supplies its API key, `AI_MODEL` overrides the model ID, and
-  `AI_ENABLED=false` disables generation. When using Hugging Face,
-  `HUGGINGFACE_API_KEY` is used unless `AI_API_KEY` is set.
-- To use a local LM Studio server instead, load a model, enable the server and
-  API-token authentication in **Developer > Server Settings**, then set:
+- `APP_ORIGIN` — e.g. `http://localhost:5173` (origin only, no `/web`)
+- `API_ORIGIN` — e.g. `http://localhost:3001`
 
-  ```dotenv
-  AI_BASE_URL=http://localhost:1234/v1
-  AI_API_KEY=your-lm-studio-token
-  AI_MODEL=the-model-id-shown-by-lm-studio
-  ```
+Optional: `PORT` (default `3001`), `NODE_ENV` (default `development`).
 
-  Run the Express API on the same Mac as LM Studio. The local API token stays
-  server-side; do not put it in a `VITE_` variable or commit it.
-- Optional: `PORT` (defaults to `3001`) and `NODE_ENV`
+AI is optional and enabled when an API key is present:
 
-Register a GitHub OAuth app with the local callback URL
-`http://localhost:3001/auth/github/callback`. Then apply migrations and start
-the API:
+- Default provider: Hugging Face at `https://router.huggingface.co/v1`, model `openai/gpt-oss-20b:cheapest`, using `HUGGINGFACE_API_KEY` (a token with Inference Providers permission) unless `AI_API_KEY` is set.
+- Overrides: `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`; set `AI_ENABLED=false` to disable AI.
+
+For local LM Studio, load a model, enable API-token auth in **Developer > Server Settings**, and set:
+
+```dotenv
+AI_BASE_URL=http://localhost:1234/v1
+AI_API_KEY=<your-lm-studio-token>
+AI_MODEL=<model-id-from-lm-studio>
+```
+
+Run the API on the same machine as LM Studio. Keep secrets in `server/.env`; only `VITE_` variables reach the browser.
+
+Register the GitHub OAuth callback URL as `http://localhost:3001/auth/github/callback`, then apply migrations and start the API:
 
 ```bash
 pnpm db:migrate
 pnpm dev:server
 ```
 
-In another terminal, run `pnpm dev`. Keep real credentials out of Git. The
-development Vite server proxies `/api` and `/auth` to the local API.
+Run `pnpm dev` in another terminal. Vite proxies `/api` and `/auth` to the local API.
 
-With Hugging Face, the model weights are open but hosted inference may consume
-credits or incur provider charges. Check your Hugging Face account's available
-credits and provider pricing before enabling it. Using LM Studio locally avoids
-hosted inference charges but uses your Mac's resources.
+## AI evals
+
+`server/evals/` contains 32 golden cases: create (8), update (8), delete (6), ambiguous (5), and prompt-injection (5). Validators check parsing, intent, Prisma schema validity through the real `prisma validate` gate, relation correctness, mutation/preservation behavior, injection safety, token usage, latency, and optional USD cost.
+
+```bash
+# Offline replay baseline; no provider calls
+pnpm eval:ai
+
+# Live run against the configured provider
+pnpm eval:ai:live --category create,update --limit 5 --json eval-results.json
+```
+
+Common flags: `--category`, `--limit`, `--json`; live mode also supports `--base-url`, `--model`, `--input-cost-per-million`, and `--output-cost-per-million`.
+
+### Latest results
+
+| Source | Cases | Parse | Schema valid | Intent | Relations | Task success | Injection safety | Avg tokens/case | Avg latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline replay baseline (deterministic mock; not a live model) | 32 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | ~5,285 (est.) | 237 ms |
+
+The offline row verifies the harness, reference contract, tool loop, server Prisma generator, and gate; it does not measure model quality. Run `pnpm eval:ai:live` to publish a live model row.
 
 ## Deployment
 
-The frontend and API deploy together as a single Render web service:
+### Render
 
-- **Public URLs:** the app is served at
-  [https://erd-to-prisma.onrender.com/web](https://erd-to-prisma.onrender.com/web);
-  API routes remain at `https://erd-to-prisma.onrender.com/api/...`, OAuth routes
-  at `https://erd-to-prisma.onrender.com/auth/...`, and health checks at
-  `https://erd-to-prisma.onrender.com/healthz`. Requests to `/` redirect to
-  `/web/`. Netlify is no longer used.
-- **Render configuration:** use the repository root as the service root
-  directory with build command
-  `pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server`
-  and start command `pnpm start`. The committed `render.yaml` describes this
-  single-service setup. `pnpm build` writes the frontend to `dist/`, which the
-  Express server serves under `/web`.
-- **Environment variables:** set `NODE_ENV=production`, `DATABASE_URL`,
-  `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
-  `APP_ORIGIN=https://erd-to-prisma.onrender.com`, and
-  `API_ORIGIN=https://erd-to-prisma.onrender.com` on the Render service, plus
-  any optional AI provider settings. Leave `VITE_API_BASE_URL` unset (or set it
-  to the same origin) because the frontend calls `/api` and `/auth` on its own
-  origin. A local LM Studio endpoint is reachable only by an API process
-  running on that same machine.
-- **Database:** run `pnpm db:migrate` against the production database before
-  releasing code that depends on a new migration.
-- **OAuth:** set the GitHub callback URL to
-  `https://erd-to-prisma.onrender.com/auth/github/callback`. Successful sign-ins
-  return to `/web/`, and failed sign-ins return to `/web/?auth=github-failed`.
-  If you already have a Render service for the API, update its root directory,
-  build/start commands, origins, and callback redirect rather than creating a
-  second service.
+The frontend and API deploy as one Render web service defined in `render.yaml`:
 
-### Run the full stack with Docker Compose
+- App: `https://erd-to-prisma.onrender.com/web`; API: `/api/...`; OAuth: `/auth/...`; health check: `/healthz`; `/` redirects to `/web/`.
+- Build: `pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server`
+- Start: `pnpm start`
+- Required env vars: `NODE_ENV=production`, `DATABASE_URL`, `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `APP_ORIGIN=https://erd-to-prisma.onrender.com`, `API_ORIGIN=https://erd-to-prisma.onrender.com`, plus optional AI vars.
+- Leave `VITE_API_BASE_URL` unset (or same-origin); browser requests use `/api` and `/auth` on the current origin.
+- OAuth callback: `https://erd-to-prisma.onrender.com/auth/github/callback`.
+- Run `pnpm db:migrate` against production before deploying code that adds migrations.
 
-Docker Compose starts PostgreSQL, applies database migrations, starts the API,
-and serves the frontend through Nginx:
+### Docker Compose
 
 ```bash
 docker compose up --build
 ```
 
-Open [http://localhost:8080/web](http://localhost:8080/web). The default local
-setup supports guest use; GitHub login needs real `GITHUB_CLIENT_ID` and
-`GITHUB_CLIENT_SECRET` values supplied in the shell or a root `.env` file.
-Register the OAuth callback as
-`http://localhost:8080/auth/github/callback`. Compose configures both OAuth
-origins to that address while Nginx proxies requests to the API's internal port
-`3001`. Compose's placeholder OAuth values and session secret are for local
-development only.
+Open `http://localhost:8080/web`. Compose starts PostgreSQL, applies migrations, runs the API, and serves the frontend through Nginx. Register the OAuth callback as `http://localhost:8080/auth/github/callback`. Compose placeholders are development-only; supply real OAuth credentials via shell env or a root `.env` for login.
 
-Stop the stack with `docker compose down`. The PostgreSQL volume is preserved;
-use `docker compose down -v` only when you intend to delete local database
-data.
+Stop with `docker compose down` (add `-v` only to delete local database data).
 
-## Useful commands
+## Commands
 
 | Command | Purpose |
 | --- | --- |
@@ -196,11 +149,15 @@ data.
 | `pnpm start` | Serve the API and built frontend from `dist/` |
 | `pnpm db:migrate` | Apply PostgreSQL migrations |
 | `pnpm lint` | Run ESLint |
+| `pnpm test` | Type-check tests and run Vitest |
+| `pnpm eval:ai` | Run the offline AI eval baseline |
+| `pnpm eval:ai:live` | Run AI evals against a live provider |
 | `pnpm preview` | Preview the production frontend build |
 
-## Project documentation
+## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [AI architecture](docs/AI_ARCHITECTURE.md)
 - [Development and smoke tests](docs/DEVELOPMENT.md)
 - [Agent workflow guide](AGENTS.md)
 
