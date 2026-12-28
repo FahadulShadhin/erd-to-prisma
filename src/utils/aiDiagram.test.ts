@@ -7,6 +7,7 @@ import {
   formatStreamedContent,
   generatePrismaSchemaFromAIDiagram,
   getStreamDesignStatus,
+  mergeGeneratedTableFields,
 } from './aiDiagram'
 import { generatePrismaSchema } from './generatePrisma'
 
@@ -127,6 +128,61 @@ describe('generatePrismaSchemaFromAIDiagram', () => {
   })
 })
 
+describe('mergeGeneratedTableFields', () => {
+  it('removes fields omitted from the generated table', () => {
+    const existing = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      field('email', 'String', { unique: true }),
+      field('timestamp', 'DateTime', { nullable: true }),
+    ]
+    const generated = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      field('email', 'String', { unique: true }),
+    ]
+
+    expect(mergeGeneratedTableFields(existing, generated).map((field) => field.name)).toEqual([
+      'id',
+      'email',
+    ])
+  })
+
+  it('merges field changes, adds renamed fields, and preserves unspecified indexes', () => {
+    const existing = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      field('displayName', 'String'),
+      field('title', 'String', { index: true }),
+    ]
+    const generated = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      { name: 'fullName', type: 'String', pk: false, fk: false, nullable: true, unique: false },
+      { name: 'title', type: 'String', pk: false, fk: false, nullable: false, unique: false },
+    ]
+
+    expect(mergeGeneratedTableFields(existing, generated)).toEqual([
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      { name: 'fullName', type: 'String', pk: false, fk: false, nullable: true, unique: false },
+      { name: 'title', type: 'String', pk: false, fk: false, nullable: false, unique: false, index: true },
+    ])
+  })
+
+  it('applies explicit changes to existing field attributes', () => {
+    const existing = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      field('title', 'String', { index: true }),
+    ]
+    const generated = [
+      field('id', 'Int_autoinc', { pk: true, unique: true }),
+      field('title', 'String', { index: false, nullable: true }),
+    ]
+
+    expect(mergeGeneratedTableFields(existing, generated)[1]).toMatchObject({
+      name: 'title',
+      index: false,
+      nullable: true,
+    })
+  })
+})
+
 describe('diffAIDiagrams', () => {
   const base: AIGeneratedDiagram = {
     tables: [userTable, postTable],
@@ -168,6 +224,21 @@ describe('diffAIDiagrams', () => {
     expect(diff).toContain('+ Added fields to user: displayName')
     expect(diff).toContain('+ user -> category (one-to-many)')
     expect(diff).toContain('+ Status: DRAFT, PUBLISHED')
+  })
+
+  it('reports removed fields', () => {
+    const latest: AIGeneratedDiagram = {
+      ...structuredClone(base),
+      tables: [
+        {
+          name: 'user',
+          fields: [field('id', 'Int_autoinc', { pk: true, unique: true })],
+        },
+        postTable,
+      ],
+    }
+
+    expect(diffAIDiagrams(base, latest)).toContain('- Removed fields from user: email')
   })
 
   it('reports modified field attributes', () => {

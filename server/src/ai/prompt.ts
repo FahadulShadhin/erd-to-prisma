@@ -153,6 +153,8 @@ Requirements:
 - Include enums only when appropriate, and use valid identifiers for enum names and values.
 - Do not add relation-object fields; relations are represented by the separate relations array.
 - For "update", include the current diagram's unchanged items in the response; do not omit them.
+- Every table in "tables" must contain its full field list for the updated diagram. To delete a field, omit that field from its table's fields array while keeping the table and its other fields. To rename a field, return it under the new name and omit the old name.
+- To delete an enum, omit it from "enums" and remove or retype any fields that reference it.
 - For an explicit request to delete a current table, put its exact name in "removeTables", omit it from "tables", and omit all relations connected to it.
 - Only list tables in "removeTables" when the user explicitly asks to delete them. Use an empty list for all other requests and for "replace".
 - Make "message" a concise, conversational summary of the important changes.

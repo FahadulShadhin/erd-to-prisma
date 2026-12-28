@@ -42,7 +42,7 @@ import {
   type VersionedDiagram,
 } from './services/diagram-api'
 import { fetchAIAvailability } from './services/ai-api'
-import { createAIDiagramContext, getDiagramTableData } from './utils/aiDiagram'
+import { createAIDiagramContext, getDiagramTableData, mergeGeneratedTableFields } from './utils/aiDiagram'
 
 type Theme = 'light' | 'dark'
 const THEME_STORAGE_KEY = 'erd-to-prisma:theme'
@@ -1137,18 +1137,7 @@ function FlowCanvasWrapper({
         tableIds.set(key, existingNode.id)
         const existingData = getDiagramTableData(existingNode)
         if (!existingData) return 'A table in the current diagram could not be updated.'
-        const existingFields = existingData.fields
-        const generatedFieldsByName = new Map(table.fields.map((field) => [field.name.toLowerCase(), field]))
-        const existingFieldNames = new Set(existingFields.map((field) => field.name.toLowerCase()))
-        const fields = existingFields.map((field) => {
-          const generatedField = generatedFieldsByName.get(field.name.toLowerCase())
-          return generatedField
-            ? { ...field, ...generatedField, index: generatedField.index ?? field.index }
-            : field
-        })
-        for (const field of table.fields) {
-          if (!existingFieldNames.has(field.name.toLowerCase())) fields.push(field)
-        }
+        const fields = mergeGeneratedTableFields(existingData.fields, table.fields)
         updatedNodesById.set(existingNode.id, {
           ...existingNode,
           data: { ...existingNode.data, fields, expanded: true },

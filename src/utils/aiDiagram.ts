@@ -83,6 +83,24 @@ export function createAIDiagramContext(
   }
 }
 
+export function mergeGeneratedTableFields(
+  existingFields: Field[],
+  generatedFields: Field[],
+): Field[] {
+  const existingByName = new Map(
+    existingFields.map((field) => [field.name.toLowerCase(), field]),
+  )
+  return generatedFields.map((generatedField) => {
+    const existingField = existingByName.get(generatedField.name.toLowerCase())
+    if (!existingField) return generatedField
+    return {
+      ...existingField,
+      ...generatedField,
+      index: generatedField.index ?? existingField.index,
+    }
+  })
+}
+
 export function generatePrismaSchemaFromAIDiagram(diagram: AIGeneratedDiagram): string {
   const nodes: Node[] = diagram.tables.map(({ name, fields }) => ({
     id: name,
@@ -241,9 +259,14 @@ export function diffAIDiagrams(
   }
 
   for (const table of next.tables) {
-    if (!currentTables.has(table.name)) continue
-    const previousFields = new Map(currentTables.get(table.name)?.fields.map((field) => [field.name, field]) ?? [])
+    const currentTable = currentTables.get(table.name)
+    if (!currentTable) continue
+    const previousFields = new Map(currentTable.fields.map((field) => [field.name, field]))
+    const nextFieldNames = new Set(table.fields.map((field) => field.name.toLowerCase()))
     const addedFields = table.fields.filter((field) => !previousFields.has(field.name))
+    const removedFields = currentTable.fields.filter((field) => (
+      !nextFieldNames.has(field.name.toLowerCase())
+    ))
     const changedFields = table.fields.filter((field) => {
       const previous = previousFields.get(field.name)
       if (!previous) return false
@@ -257,6 +280,7 @@ export function diffAIDiagrams(
       )
     })
     if (addedFields.length > 0) lines.push(`+ Added fields to ${table.name}: ${addedFields.map((field) => field.name).join(', ')}`)
+    if (removedFields.length > 0) lines.push(`- Removed fields from ${table.name}: ${removedFields.map((field) => field.name).join(', ')}`)
     if (changedFields.length > 0) lines.push(`~ Updated fields in ${table.name}: ${changedFields.map((field) => field.name).join(', ')}`)
   }
 
