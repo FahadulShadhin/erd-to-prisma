@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1220" viewBox="0 0 2000 1220" role="img" aria-labelledby="title description">
   <title id="title">AI ERD generation request and response flow</title>
-  <desc id="description">Detailed sequence from a guest or signed-in user prompt through the browser API client, Express request validation, prompt construction, model provider streaming, strict response validation, SSE response, and either a chat-only conversation reply or deterministic canvas layout for diagram results.</desc>
+  <desc id="description">Detailed sequence from a guest or signed-in user prompt through the browser API client, Express request validation, prompt construction, a bounded model tool loop for ERD checks, documentation search, and Prisma validation, strict response validation, a server-side Prisma schema gate, SSE stages and tool events, and either a chat-only conversation reply or deterministic canvas layout for gate-approved diagram results.</desc>
   <defs>
     <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
       <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
@@ -37,7 +37,7 @@
 
   <rect width="2000" height="1220" fill="#fdf6e3"/>
   <text class="title" x="60" y="66">AI ERD generation — detailed request and response flow</text>
-  <text class="subtitle" x="60" y="101">The provider returns a conversation reply or ERD JSON; only validated ERD results reach the canvas.</text>
+  <text class="subtitle" x="60" y="101">The model calls bounded tools and returns a reply or ERD JSON; only Prisma-gated diagram results reach the canvas.</text>
   <g transform="translate(1410 92)">
     <path d="M0 0H42" class="arrow-blue"/>
     <text class="small" x="52" y="5">request / model input</text>
@@ -63,13 +63,13 @@
   <circle cx="119" cy="559" r="13" fill="#26231e"/>
   <text class="step" x="115" y="563">2</text>
   <text class="card-title" x="143" y="564">ai-api.ts</text>
-  <text class="card-copy" x="117" y="597">POST JSON · consume server-sent events</text>
+  <text class="card-copy" x="117" y="597">POST JSON · SSE stages, tool events, result</text>
 
   <rect class="card-green" x="95" y="690" width="430" height="92" rx="10"/>
   <circle cx="119" cy="714" r="13" fill="#26231e"/>
   <text class="step" x="115" y="718">7</text>
   <text class="card-title" x="143" y="719">Handle validated result</text>
-  <text class="card-copy" x="117" y="752">Conversation stays in chat; diagrams apply</text>
+  <text class="card-copy" x="117" y="752">Conversation stays in chat; gated diagrams apply</text>
 
   <rect class="card" x="95" y="825" width="430" height="92" rx="10"/>
   <circle cx="119" cy="849" r="13" fill="#26231e"/>
@@ -104,7 +104,7 @@
   <text class="step" x="700" y="528">3</text>
   <text class="card-title" x="728" y="529">ai-routes.ts · request boundary</text>
   <text class="card-copy" x="702" y="560">Same-origin · IP/user rate limit · 4,000-char prompt cap</text>
-  <text class="card-copy" x="702" y="582">Returns SSE progress, validated result, or error</text>
+  <text class="card-copy" x="702" y="582">Streams stages, tool events, result, or error</text>
 
   <rect class="card" x="680" y="650" width="600" height="82" rx="10"/>
   <circle cx="704" cy="674" r="13" fill="#26231e"/>
@@ -115,14 +115,14 @@
   <rect class="card-purple" x="680" y="775" width="600" height="92" rx="10"/>
   <circle cx="704" cy="799" r="13" fill="#26231e"/>
   <text class="step" x="700" y="803">5</text>
-  <text class="card-title" x="728" y="804">openai-client.ts · streamed completion</text>
-  <text class="card-copy" x="702" y="836">OpenAI SDK · progress stages only; no tools executed</text>
+  <text class="card-title" x="728" y="804">generation-core.ts · bounded tool loop</text>
+  <text class="card-copy" x="702" y="836">OpenAI SDK · 3 rounds · 8 calls · no-tools fallback</text>
 
   <rect class="card-green" x="680" y="910" width="600" height="92" rx="10"/>
   <circle cx="704" cy="934" r="13" fill="#26231e"/>
   <text class="step" x="700" y="938">6</text>
-  <text class="card-title" x="728" y="939">validate.ts · strict Zod validation</text>
-  <text class="card-copy" x="702" y="971">Reject invalid fields, relations, enums, and duplicates</text>
+  <text class="card-title" x="728" y="939">Validate ERD + server Prisma gate</text>
+  <text class="card-copy" x="702" y="971">Strict Zod checks, then real prisma validate CLI gate</text>
 
   <path class="arrow-blue" d="M980 600V645"/>
   <path class="arrow-blue" d="M980 732V770"/>
@@ -149,9 +149,9 @@
   <text class="card-copy" x="1462" y="569">Local gpt-oss-20b · OpenAI-compatible /v1</text>
 
   <rect x="1440" y="655" width="460" height="118" rx="10" fill="#fffcf3" stroke="#bac98c" stroke-width="1.5"/>
-  <text class="card-title" x="1462" y="690">Model output is untrusted</text>
-  <text class="card-copy" x="1462" y="718">Conversation or ERD JSON; strict parsing</text>
-  <text class="card-copy" x="1462" y="742">Only validated ERDs change the canvas.</text>
+  <text class="card-title" x="1462" y="690">Provider output is untrusted</text>
+  <text class="card-copy" x="1462" y="718">Tool calls, conversation, or ERD JSON</text>
+  <text class="card-copy" x="1462" y="742">Server gates ERDs before canvas applies.</text>
 
   <rect x="1440" y="820" width="460" height="118" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
   <text class="card-title" x="1462" y="855">No model-controlled geometry</text>
@@ -161,7 +161,7 @@
   <path class="arrow-blue" d="M1280 816H1432"/>
   <text class="small" x="1300" y="805">inference request</text>
   <path class="arrow-green" d="M1432 846H1287"/>
-  <text class="small" x="1300" y="868">streamed text</text>
+  <text class="small" x="1295" y="868">stream + tools</text>
 
   <path class="arrow-blue" d="M525 579H672"/>
   <text class="small" x="548" y="568">JSON request</text>

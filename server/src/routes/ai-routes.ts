@@ -4,10 +4,12 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { aiProviderConfig, config } from '../config.js'
 import {
+  AIGateError,
   AIProviderError,
   generateAIResponse,
   type AIProgressMode,
   type AIStreamStage,
+  type AIToolEvent,
 } from '../ai/openai-client.js'
 import {
   aiConversationHistorySchema,
@@ -111,6 +113,7 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
   response.flushHeaders()
 
   const abortController = new AbortController()
+  const requestId = randomUUID()
   response.on('close', () => {
     if (!response.writableEnded) abortController.abort()
   })
@@ -125,6 +128,9 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
     mode: AIProgressMode
     contentLength: number
     content: string
+  } | {
+    type: 'tool'
+    event: AIToolEvent
   } | {
     type: 'result'
     result: Awaited<ReturnType<typeof generateAIResponse>>
@@ -145,6 +151,7 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
       abortController.signal,
       (stage, mode) => sendEvent({ type: 'stage', stage, mode }),
       (stage, mode, contentLength, content) => sendEvent({ type: 'progress', stage, mode, contentLength, content }),
+      (event) => sendEvent({ type: 'tool', event }),
     )
     sendEvent({ type: 'result', result })
     response.end()
@@ -153,6 +160,17 @@ router.post('/api/ai/generate', aiRateLimit, async (request, response) => {
     if (error instanceof InvalidAIResponseError) {
       console.warn('AI provider returned an invalid response:', error.reason)
       sendEvent({ type: 'error', error: 'The AI provider returned an invalid response. Try again.' })
+    } else if (error instanceof AIGateError) {
+      console.warn(JSON.stringify({
+        event: 'ai.prisma_gate.rejected',
+        requestId,
+        errorCount: error.errors.length,
+      }))
+      const details = error.errors.join('\n').slice(0, 1500)
+      sendEvent({
+        type: 'error',
+        error: `${error.message}${details ? `\n${details}` : ''}`,
+      })
     } else if (error instanceof AIProviderError) {
       console.error('AI provider request failed:', error)
       sendEvent({ type: 'error', error: error.message })

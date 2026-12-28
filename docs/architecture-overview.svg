@@ -143,7 +143,7 @@
   <text x="60" y="674" class="section">2. AI feature overview</text>
   <rect x="60" y="698" width="1680" height="210" rx="14" fill="#f7f0de" stroke="#ddd3bc" stroke-width="1.5"/>
   <text x="82" y="728" class="label">GUEST-CAPABLE AI GENERATION · SIGN-IN ONLY FOR ACCOUNT SAVING</text>
-  <text x="82" y="751" class="small">The model can discuss suggestions without editing; validated ERD output gets deterministic canvas updates.</text>
+  <text x="82" y="751" class="small">The model calls bounded ERD, docs, and Prisma tools; the server gates schemas before deterministic canvas updates.</text>
 
   <rect x="82" y="770" width="280" height="104" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
   <text x="100" y="798" class="box-title">Browser · AIChatPanel</text>
@@ -152,17 +152,17 @@
 
   <rect x="420" y="770" width="280" height="104" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
   <text x="438" y="798" class="box-title">Express AI route</text>
-  <text x="438" y="824" class="small">Same-origin · 5/hr rate limit</text>
+  <text x="438" y="824" class="small">Same-origin · 60/hr rate limit</text>
   <text x="438" y="848" class="small">Login not required</text>
 
   <rect x="758" y="770" width="280" height="104" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
   <text x="776" y="798" class="box-title">Model provider</text>
-  <text x="776" y="824" class="small">Hugging Face code default</text>
-  <text x="776" y="848" class="small">Gemini / LM Studio overrides</text>
+  <text x="776" y="824" class="small">Bounded tool loop · fallback</text>
+  <text x="776" y="848" class="small">Hugging Face / Gemini / LM Studio</text>
 
   <rect x="1096" y="770" width="280" height="104" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
-  <text x="1114" y="798" class="box-title">Validate model output</text>
-  <text x="1114" y="824" class="small">Stream parsing + strict Zod</text>
+  <text x="1114" y="798" class="box-title">Validate + Prisma gate</text>
+  <text x="1114" y="824" class="small">Strict Zod + server CLI gate</text>
   <text x="1114" y="848" class="small">API key stays server-side</text>
 
   <rect x="1434" y="770" width="280" height="104" rx="10" fill="#fffcf3" stroke="#d8ceb8" stroke-width="1.25"/>
@@ -185,7 +185,7 @@
   <text x="112" y="791" class="box-title">Source repository</text>
   <text x="112" y="822" class="body">React + TypeScript frontend</text>
   <text x="112" y="849" class="body">Express + TypeScript API</text>
-  <text x="112" y="876" class="small">pnpm · Node.js 22+</text>
+  <text x="112" y="876" class="small">pnpm · Node 22+ · Vitest/CI/evals</text>
 
   <rect x="500" y="740" width="375" height="80" rx="10" fill="#fffcf3" stroke="#a8c8e0" stroke-width="1.5"/>
   <use href="#icon-vite" x="520" y="751" width="22" height="22" fill="#4c473d"/>

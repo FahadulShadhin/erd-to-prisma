@@ -7,10 +7,10 @@ import type {
   AIQualityFinding,
   AIProgressMode,
   AIStreamStage,
+  AIToolEvent,
 } from '../types'
 import { generateAIResponse } from '../services/ai-api'
-import { validatePrismaSchema } from '../services/prisma-validation-api'
-import { diffAIDiagrams, formatStreamedContent, generatePrismaSchemaFromAIDiagram, getStreamDesignStatus } from '../utils/aiDiagram'
+import { diffAIDiagrams, formatStreamedContent, getStreamDesignStatus } from '../utils/aiDiagram'
 import closeIcon from '../assets/cross.svg'
 import plusIcon from '../assets/plus.svg'
 import robotIcon from '../assets/robot.svg'
@@ -35,22 +35,11 @@ type ProgressStep = {
 
 function getProgressSteps(
   mode: AIProgressMode | null,
-  tableCount: number,
-  relationCount: number,
   generatedSummary: string | null,
   isEditing = false,
 ): ProgressStep[] {
-  const commonSteps: ProgressStep[] = [
-    { id: 'documentation_lookup', label: 'Checking relevant docs' },
-    {
-      id: 'current_diagram_check',
-      label: `Reviewing current ERD (${tableCount} tables, ${relationCount} relationships)`,
-    },
-  ]
-
   if (mode === 'conversation') {
     return [
-      ...commonSteps,
       { id: 'conversation_generation', label: 'Preparing database design response' },
       { id: 'conversation_validation', label: 'Checking response format' },
     ]
@@ -58,15 +47,27 @@ function getProgressSteps(
 
   if (mode === 'diagram') {
     return [
-      ...commonSteps,
       { id: 'diagram_generation', label: generatedSummary ?? (isEditing ? 'Evaluating design and relationships' : 'Designing tables and relationships') },
       { id: 'diagram_validation', label: 'Validating generated ERD' },
-      // { id: 'prisma_generation', label: 'Generating Prisma schema' },
-      // { id: 'prisma_validation', label: 'Validating Prisma schema' },
+      { id: 'prisma_generation', label: 'Generating Prisma schema' },
+      { id: 'prisma_validation', label: 'Validating Prisma schema' },
     ]
   }
 
-  return commonSteps.slice(0, 1)
+  return [{ id: 'diagram_generation', label: 'Preparing request' }]
+}
+
+const toolLabels: Record<string, string> = {
+  analyze_diagram: 'ERD structure check',
+  search_documentation: 'Design documentation search',
+  validate_prisma_schema: 'Prisma schema validation',
+}
+
+function getToolActivityLabel(event: AIToolEvent): string {
+  const label = toolLabels[event.tool] ?? `Tool call (${event.tool})`
+  if (event.status === 'started') return `${label}…`
+  const detail = event.summary ? ` — ${event.summary}` : ''
+  return event.status === 'failed' ? `${label} failed${detail}` : `${label}${detail}`
 }
 
 type DesignSubStep = {
@@ -138,10 +139,11 @@ export default function AIChatPanel({
   const [composerHeight, setComposerHeight] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [streamMode, setStreamMode] = useState<AIProgressMode | null>(null)
-  const [streamStage, setStreamStage] = useState<AIStreamStage>('documentation_lookup')
+  const [streamStage, setStreamStage] = useState<AIStreamStage>('diagram_generation')
   const [generatedSummary, setGeneratedSummary] = useState<string | null>(null)
   const [streamedContentLength, setStreamedContentLength] = useState(0)
   const [streamedContent, setStreamedContent] = useState('')
+  const [toolEvents, setToolEvents] = useState<AIToolEvent[]>([])
   const [designChanges, setDesignChanges] = useState<string | null>(null)
   const [pendingReplacement, setPendingReplacement] = useState<AIDiagramGenerationResult | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
@@ -214,10 +216,11 @@ export default function AIChatPanel({
       }))
     setDraft('')
     setStreamMode(null)
-    setStreamStage('documentation_lookup')
+    setStreamStage('diagram_generation')
     setGeneratedSummary(null)
     setStreamedContentLength(0)
     setStreamedContent('')
+    setToolEvents([])
     setDesignChanges(null)
     addMessage({ role: 'user', content })
     setLoading(true)
@@ -244,6 +247,18 @@ export default function AIChatPanel({
             setStreamStage(stage)
           }
         },
+        (event) => {
+          setToolEvents((currentEvents) => {
+            const existingIndex = currentEvents.findIndex(({ id }) => id === event.id)
+            if (existingIndex === -1) return [...currentEvents, event]
+            const nextEvents = [...currentEvents]
+            nextEvents[existingIndex] = {
+              ...nextEvents[existingIndex],
+              ...event,
+            }
+            return nextEvents
+          })
+        },
       )
       if (controller.signal.aborted) return
       if (result.intent === 'conversation') {
@@ -266,17 +281,6 @@ export default function AIChatPanel({
       setGeneratedSummary(
         `Prepared ${tableCount} table${tableCount === 1 ? '' : 's'} and ${relationCount} relationship${relationCount === 1 ? '' : 's'}`,
       )
-      setStreamStage('prisma_generation')
-      const schema = generatePrismaSchemaFromAIDiagram(result.diagram)
-      setStreamStage('prisma_validation')
-      const schemaValidation = await validatePrismaSchema(
-        schema,
-        controller.signal,
-      )
-      if (controller.signal.aborted) return
-      if (!schemaValidation.valid) {
-        throw new Error(`Generated Prisma schema did not validate:\n${schemaValidation.errors.join('\n')}`)
-      }
       setStreamStage('complete')
       const hasCurrentDiagram = (
         currentDiagram.tables.length > 0
@@ -360,8 +364,6 @@ export default function AIChatPanel({
   )
   const progressSteps = getProgressSteps(
     streamMode,
-    currentDiagram.tables.length,
-    currentDiagram.relations.length,
     generatedSummary,
     currentDiagramHasContent,
   )
@@ -533,6 +535,22 @@ export default function AIChatPanel({
                 )
               })}
             </ol>
+            {toolEvents.length > 0 && (
+              <ol className="ai-chat-tool-activity" aria-label="Tool activity">
+                {toolEvents.slice(-6).map((event) => (
+                  <li
+                    key={event.id}
+                    className={`ai-chat-tool-activity-item is-${event.status}`}
+                  >
+                    <span
+                      className={`ai-chat-progress-indicator is-${event.status === 'started' ? 'active' : event.status === 'completed' ? 'complete' : 'failed'}`}
+                      aria-hidden="true"
+                    />
+                    <span>{getToolActivityLabel(event)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
             {designStatusHint ? (
               <p className="ai-chat-progress-status">
                 {designStatusHint}
