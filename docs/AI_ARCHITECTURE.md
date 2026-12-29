@@ -136,9 +136,11 @@ rules. Both system prompts include a concise, curated set of relational
 database design principles, rather than fetching or injecting entire web pages
 for every request:
 
-- Choose `conversation` for advice, explanations, suggestions, and planning that
-  should not change the canvas; choose `update` or `replace` for requested
-  diagram changes.
+- Choose `conversation` for advice, explanations, suggestions, ambiguous
+  requests with no concrete change, safety refusals, and planning that should
+  not change the canvas; choose `update` or `replace` for requested diagram
+  changes. Diagram-mode prompts can also return a conversation response when a
+  request is too vague to determine a concrete edit.
 - Conversation requests use a separate plain-text/Markdown prompt and stay in
   chat. Diagram requests return tables, fields, relations, enums, explicit
   deletions, and a concise user-facing summary with explanation steps.
@@ -184,6 +186,18 @@ diagram responses also receive semantic checks that reject duplicate
 tables/fields, invalid types, undeclared enums, and relations to missing or
 identical tables. The server normalizes primary keys. Invalid output is
 rejected before React Flow state changes.
+
+Prompt requests are also treated as untrusted input. Both system prompts include
+security rules for refusing role overrides, prompt/credential extraction,
+script or token leakage, and unrelated external tool use. Obvious prompt
+injection attempts are short-circuited to a safe conversation response before
+the provider is called, leaving the diagram unchanged. Underspecified edit
+requests that do not name a concrete target (for example, "clean up my
+diagram" or "remove the old stuff") are also answered with a deterministic
+clarification message that lists the current tables and keeps the diagram
+unchanged. Transient provider rate-limit and server errors are retried with
+backoff before surfacing an error, and a stalled stream is aborted after the
+configured timeout.
 
 ### Streaming and reasoning visibility
 
@@ -260,6 +274,9 @@ Deterministic validators check response parsing, expected intent, schema
 validity through the CLI gate, canonical diagram equality for no-op cases,
 required/absent tables, fields, enums, and relations, mutation expectations,
 preservation of untouched items, forbidden text, token usage, and latency.
+Open-ended create cases accept reasonable field-name synonyms, required enum
+subset values, and a junction-table alternative for the library author–book
+relation, while explicit update and delete cases keep exact expectations.
 Console output prints a Markdown summary row plus failed checks; `--json` writes
 full per-case outcomes and checks. Because offline replay uses deterministic
 references, its 100% row verifies the harness, tool loop, generator, and gate

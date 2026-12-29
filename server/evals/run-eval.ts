@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { config as loadEnv } from 'dotenv'
 import { generateAIGeneration } from '../src/ai/generation-core.js'
 import { AIGateError } from '../src/ai/errors.js'
 import { createOpenAIModelClient } from '../src/ai/openai-model-client.js'
@@ -521,14 +522,19 @@ Options:
   -h, --help                     Show this help.
 
 Live mode reads AI_API_KEY (or HUGGINGFACE_API_KEY for the default endpoint)
-from the process environment; it never reads .env files itself and never logs
-key values.`
+from the process environment, falling back to server/.env; it never logs key
+values.`
+
+const serverEnvPath = fileURLToPath(new URL('../.env', import.meta.url))
 
 async function main(): Promise<void> {
   const options = parseCliArgs(process.argv.slice(2))
   if (options.help) {
     console.info(HELP_TEXT)
     return
+  }
+  if (options.mode === 'live') {
+    loadEnv({ path: serverEnvPath, quiet: true })
   }
   let cases = GOLDEN_CASES
   if (options.categories && options.categories.length > 0) {

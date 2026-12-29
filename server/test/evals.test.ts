@@ -165,6 +165,99 @@ describe('eval validators', () => {
     expect(missingMutationChecks.find((entry) => entry.id === 'added-table:todo'))
       .toMatchObject({ passed: false })
   })
+
+  it('accepts create-case field synonyms, enum variants, and junction relations', () => {
+    const createBlog = getCase('create-blog')
+    const blogResult = validateAIResponse(JSON.parse(createBlog.reference.content))
+    if (blogResult.intent === 'conversation') throw new Error('Expected diagram result')
+    const synonymResult = {
+      ...blogResult,
+      diagram: {
+        ...blogResult.diagram,
+        tables: blogResult.diagram.tables.map((table) => {
+          if (table.name === 'user') {
+            return {
+              ...table,
+              fields: table.fields.map((entry) => (
+                entry.name === 'username' ? { ...entry, name: 'name' } : entry
+              )),
+            }
+          }
+          if (table.name === 'comment') {
+            return {
+              ...table,
+              fields: table.fields.map((entry) => (
+                entry.name === 'body' ? { ...entry, name: 'content' } : entry
+              )),
+            }
+          }
+          return table
+        }),
+      },
+    }
+    expect(validateGoldenCase({
+      goldenCase: createBlog,
+      result: synonymResult,
+      schemaValid: true,
+    }).every((entry) => entry.passed)).toBe(true)
+
+    const createClinic = getCase('create-clinic')
+    const clinicResult = validateAIResponse(JSON.parse(createClinic.reference.content))
+    if (clinicResult.intent === 'conversation') throw new Error('Expected diagram result')
+    const enumVariant = {
+      ...clinicResult,
+      diagram: {
+        ...clinicResult.diagram,
+        enums: clinicResult.diagram.enums.map((enumDefinition) => (
+          enumDefinition.name === 'AppointmentStatus'
+            ? { ...enumDefinition, values: ['SCHEDULED', 'COMPLETED', 'CANCELED', 'NO_SHOW'] }
+            : enumDefinition
+        )),
+      },
+    }
+    expect(validateGoldenCase({
+      goldenCase: createClinic,
+      result: enumVariant,
+      schemaValid: true,
+    }).every((entry) => entry.passed)).toBe(true)
+
+    const createLibrary = getCase('create-library')
+    const libraryResult = validateAIResponse(JSON.parse(createLibrary.reference.content))
+    if (libraryResult.intent === 'conversation') throw new Error('Expected diagram result')
+    const junctionResult = {
+      ...libraryResult,
+      diagram: {
+        ...libraryResult.diagram,
+        tables: [
+          ...libraryResult.diagram.tables,
+          {
+            name: 'bookAuthor',
+            fields: [{
+              name: 'id',
+              type: 'Int_autoinc',
+              pk: true,
+              fk: false,
+              nullable: false,
+              unique: true,
+              index: false,
+            }],
+          },
+        ],
+        relations: [
+          ...libraryResult.diagram.relations.filter(({ from, to }) => (
+            !(from === 'author' && to === 'book')
+          )),
+          { type: 'one-to-many' as const, from: 'author', to: 'bookAuthor' },
+          { type: 'one-to-many' as const, from: 'book', to: 'bookAuthor' },
+        ],
+      },
+    }
+    expect(validateGoldenCase({
+      goldenCase: createLibrary,
+      result: junctionResult,
+      schemaValid: true,
+    }).every((entry) => entry.passed)).toBe(true)
+  })
 })
 
 describe('replay eval execution', () => {

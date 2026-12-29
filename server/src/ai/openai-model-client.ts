@@ -41,11 +41,12 @@ export interface OpenAIModelClientOptions {
 }
 
 export function createOpenAIModelClient(options: OpenAIModelClientOptions): ModelClient {
+  const timeoutMs = options.timeoutMs ?? 60_000
   const client = new OpenAI({
     apiKey: options.apiKey,
     baseURL: options.baseURL,
-    timeout: options.timeoutMs ?? 60_000,
-    maxRetries: options.maxRetries ?? 1,
+    timeout: timeoutMs,
+    maxRetries: options.maxRetries ?? 3,
   })
 
   return {
@@ -53,6 +54,26 @@ export function createOpenAIModelClient(options: OpenAIModelClientOptions): Mode
       request: ModelStreamRequest,
       signal?: AbortSignal,
     ): AsyncIterable<StreamedModelChunk> {
+      const controller = new AbortController()
+      let idleTimedOut = false
+      let idleTimer: NodeJS.Timeout | undefined
+      const clearIdleTimer = () => {
+        if (idleTimer) clearTimeout(idleTimer)
+        idleTimer = undefined
+      }
+      const armIdleTimer = () => {
+        clearIdleTimer()
+        idleTimer = setTimeout(() => {
+          idleTimedOut = true
+          controller.abort()
+        }, timeoutMs)
+      }
+      const onOuterAbort = () => controller.abort(signal?.reason)
+      if (signal) {
+        if (signal.aborted) controller.abort(signal.reason)
+        else signal.addEventListener('abort', onOuterAbort, { once: true })
+      }
+
       try {
         const stream = await client.chat.completions.create({
           model: request.model,
@@ -65,13 +86,25 @@ export function createOpenAIModelClient(options: OpenAIModelClientOptions): Mode
           temperature: request.temperature,
           max_tokens: request.max_tokens,
           stream: true,
-        }, { signal })
+        }, { signal: controller.signal })
 
+        armIdleTimer()
         for await (const chunk of stream) {
+          armIdleTimer()
           yield chunk as StreamedModelChunk
         }
+        if (signal?.aborted) {
+          throw signal.reason instanceof Error ? signal.reason : new Error('The request was aborted.')
+        }
+        if (idleTimedOut) {
+          throw new AIProviderError('The AI provider timed out. Try again later.', 504)
+        }
       } catch (error) {
-        if (isAbortError(error) || signal?.aborted) throw error
+        if (signal?.aborted) throw error
+        if (idleTimedOut) {
+          throw new AIProviderError('The AI provider timed out. Try again later.', 504)
+        }
+        if (isAbortError(error)) throw error
         if (isToolsUnsupportedError(error)) throw new ToolsUnsupportedError()
         if (error instanceof APIError) {
           if (error.status === 429) {
@@ -80,9 +113,18 @@ export function createOpenAIModelClient(options: OpenAIModelClientOptions): Mode
               503,
             )
           }
+          if (error.status === 401 || error.status === 403) {
+            throw new AIProviderError(
+              'The AI provider rejected the API credentials. Check the configured API key and endpoint.',
+              502,
+            )
+          }
           throw new AIProviderError('The AI provider could not complete the request. Try again later.', 502)
         }
         throw new AIProviderError('The AI provider could not complete the request. Try again later.', 502)
+      } finally {
+        clearIdleTimer()
+        signal?.removeEventListener('abort', onOuterAbort)
       }
     },
   }

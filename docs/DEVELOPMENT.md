@@ -66,8 +66,9 @@ pnpm eval:ai
 - `pnpm eval:ai:live` runs the same suite against a live OpenAI-compatible
   provider. Set `AI_API_KEY` (or `HUGGINGFACE_API_KEY` for the default
   endpoint), and optionally pass `--base-url`, `--model`, `--category`,
-  `--limit`, `--json`, and per-million pricing flags. The CLI reads keys from
-  the process environment only and never prints their values.
+  `--limit`, `--json`, and per-million pricing flags. The CLI reads the process
+  environment first and falls back to `server/.env`; it never prints key
+  values.
 - Results appear in the console and can be written with `--json`. The README
   tables show the latest offline baseline and how to publish a live row.
 - Run a focused test file with `pnpm exec vitest run server/test/ai-tools.test.ts`

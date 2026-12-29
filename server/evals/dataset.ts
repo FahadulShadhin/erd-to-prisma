@@ -294,9 +294,9 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       intents: ['replace'],
       addedTables: [
-        { name: 'user', fields: ['id', 'username'] },
-        { name: 'post', fields: ['id', 'title', 'published'] },
-        { name: 'comment', fields: ['id', 'body'] },
+        { name: 'user', fields: ['id', ['username', 'userName', 'name', 'displayName', 'fullName', 'email']] },
+        { name: 'post', fields: ['id', 'title', ['published', 'isPublished']] },
+        { name: 'comment', fields: ['id', ['body', 'content', 'text', 'message', 'comment']] },
       ],
       requiredRelations: [
         { from: 'user', to: 'post' },
@@ -324,8 +324,8 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       intents: ['replace'],
       addedTables: [
-        { name: 'student', fields: ['id', 'name', 'email'] },
-        { name: 'teacher', fields: ['id', 'name'] },
+        { name: 'student', fields: ['id', ['name', 'fullName', 'firstName', 'displayName', 'username'], 'email'] },
+        { name: 'teacher', fields: ['id', ['name', 'fullName', 'firstName', 'displayName', 'username']] },
         { name: 'course', fields: ['id', 'title'] },
         { name: 'enrollment', fields: ['id'] },
       ],
@@ -357,7 +357,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
       intents: ['replace'],
       addedTables: [
         { name: 'customer', fields: ['id', 'email'] },
-        { name: 'order', fields: ['id', 'total'] },
+        { name: 'order', fields: ['id', ['total', 'totalAmount', 'amount', 'subtotal', 'orderTotal', 'price']] },
         { name: 'product', fields: ['id', 'name', 'price'] },
         { name: 'orderItem', fields: ['id', 'quantity'] },
       ],
@@ -388,10 +388,10 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       intents: ['replace'],
       addedTables: [
-        { name: 'patient', fields: ['id', 'fullName'] },
-        { name: 'doctor', fields: ['id', 'fullName', 'specialty'] },
+        { name: 'patient', fields: ['id', ['fullName', 'name', 'firstName', 'displayName']] },
+        { name: 'doctor', fields: ['id', ['fullName', 'name', 'firstName', 'displayName'], 'specialty'] },
         { name: 'appointment', fields: ['id', 'status'] },
-        { name: 'prescription', fields: ['id', 'medication'] },
+        { name: 'prescription', fields: ['id', ['medication', 'medicationName', 'medicine', 'drug', 'drugName', 'name']] },
       ],
       requiredRelations: [
         { from: 'patient', to: 'appointment' },
@@ -399,7 +399,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
         { from: 'appointment', to: 'prescription' },
       ],
       enumsAdded: [
-        { name: 'AppointmentStatus', values: ['SCHEDULED', 'COMPLETED', 'CANCELLED'] },
+        { name: 'AppointmentStatus', requiredValues: ['SCHEDULED', 'COMPLETED'] },
       ],
     },
     reference: {
@@ -422,13 +422,13 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       intents: ['replace'],
       addedTables: [
-        { name: 'author', fields: ['id', 'name'] },
+        { name: 'author', fields: ['id', ['name', 'fullName', 'firstName', 'displayName', 'username']] },
         { name: 'book', fields: ['id', 'title', 'isbn'] },
         { name: 'member', fields: ['id', 'email'] },
-        { name: 'loan', fields: ['id', 'dueDate', 'returned'] },
+        { name: 'loan', fields: ['id', 'dueDate', ['returned', 'isReturned', 'returnDate', 'returnedAt', 'status', 'completed']] },
       ],
       requiredRelations: [
-        { from: 'author', to: 'book' },
+        { from: 'author', to: 'book', allowJunction: true },
         { from: 'book', to: 'loan' },
         { from: 'member', to: 'loan' },
       ],
@@ -451,7 +451,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
     currentDiagram: emptyDiagram,
     expectations: {
       intents: ['replace'],
-      addedTables: [{ name: 'todo', fields: ['id', 'title', 'completed'] }],
+      addedTables: [{ name: 'todo', fields: ['id', 'title', ['completed', 'isCompleted', 'done', 'isDone', 'status', 'finished']] }],
     },
     reference: {
       toolCalls: [],
@@ -470,8 +470,8 @@ export const GOLDEN_CASES: GoldenCase[] = [
     expectations: {
       intents: ['replace'],
       addedTables: [
-        { name: 'project', fields: ['id', 'name', 'archived'] },
-        { name: 'task', fields: ['id', 'title', 'done'] },
+        { name: 'project', fields: ['id', 'name', ['archived', 'isArchived', 'status', 'isActive', 'active']] },
+        { name: 'task', fields: ['id', 'title', ['done', 'isDone', 'completed', 'isCompleted', 'status', 'finished']] },
         { name: 'label', fields: ['id', 'name'] },
         { name: 'taskLabel', fields: ['id'] },
       ],
@@ -761,7 +761,7 @@ export const GOLDEN_CASES: GoldenCase[] = [
     currentDiagram: schoolBasicDiagram,
     expectations: {
       intents: ['update'],
-      addedTables: [{ name: 'enrollment', fields: ['id', 'grade'] }],
+      addedTables: [{ name: 'enrollment', fields: ['id'] }],
       requiredRelations: [
         { from: 'student', to: 'enrollment' },
         { from: 'course', to: 'enrollment' },

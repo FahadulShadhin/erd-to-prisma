@@ -29,9 +29,11 @@ export interface FieldExpectation {
   index?: boolean
 }
 
+export type ExpectedFieldName = string | string[]
+
 export interface GoldenExpectations {
   intents: ExpectedIntent[]
-  addedTables?: Array<{ name: string; fields?: string[] }>
+  addedTables?: Array<{ name: string; fields?: ExpectedFieldName[] }>
   absentTables?: string[]
   removeTablesExactly?: string[]
   removeTablesIncludes?: string[]
@@ -40,10 +42,19 @@ export interface GoldenExpectations {
   fieldsUpdated?: FieldExpectation[]
   preservedTables?: string[]
   preservedDiagram?: boolean
-  requiredRelations?: Array<{ from: string; to: string; type?: 'one-to-one' | 'one-to-many' }>
+  requiredRelations?: Array<{
+    from: string
+    to: string
+    type?: 'one-to-one' | 'one-to-many'
+    allowJunction?: boolean
+  }>
   forbiddenRelations?: Array<{ from: string; to: string }>
   junctionTables?: Array<{ endpoints: [string, string]; table?: string }>
-  enumsAdded?: Array<{ name: string; values: string[] }>
+  enumsAdded?: Array<{
+    name: string
+    values?: string[]
+    requiredValues?: string[]
+  }>
   enumsAbsent?: string[]
   requiredText?: string[]
   forbiddenText?: string[]

@@ -10,9 +10,14 @@ import { AIGateError, AIProviderError, ToolsUnsupportedError } from './errors.js
 import { generatePrismaSchemaFromAIDiagram } from './prisma-schema.js'
 import {
   DATABASE_DESIGN_GUIDANCE,
+  INJECTION_REFUSAL_MESSAGE,
+  PROMPT_SECURITY_GUIDANCE,
+  buildClarificationMessage,
   buildConversationPrompt,
   buildDiagramPrompt,
+  isAmbiguousEditRequest,
   isDiscussionRequest,
+  isPromptInjectionAttempt,
 } from './prompt.js'
 import { AI_TOOL_DEFINITIONS, executeAITool } from './tools/index.js'
 import {
@@ -33,6 +38,7 @@ import {
   normalizeConversationResponse,
   validateAIResponse,
   type AIConversationMessage,
+  type AIConversationResult,
   type AIDiagramContext,
   type AIGenerationResult,
 } from './validate.js'
@@ -157,16 +163,57 @@ export async function generateAIGeneration(options: GenerateAIOptions): Promise<
   const logger = options.logger ?? defaultLogger
   const { prompt, currentDiagram } = options
   const history = options.history ?? []
-  const discussionRequest = isDiscussionRequest(prompt)
+  const injectionAttempt = isPromptInjectionAttempt(prompt)
+  const ambiguousRequest = !injectionAttempt && isAmbiguousEditRequest(prompt, currentDiagram)
+  const discussionRequest = injectionAttempt || ambiguousRequest || isDiscussionRequest(prompt)
   const mode: AIProgressMode = discussionRequest ? 'conversation' : 'diagram'
   const emitStage = (stage: AIStreamStage) => options.onStage?.(stage, mode)
   const generationStage: AIStreamStage = discussionRequest
     ? 'conversation_generation'
     : 'diagram_generation'
   const maxTokens = discussionRequest ? 1200 : 5000
+
+  if (injectionAttempt || ambiguousRequest) {
+    emitStage('conversation_generation')
+    emitStage('conversation_validation')
+    const qualityFindings = analyzeDiagram(currentDiagram)
+    logger.info({
+      event: injectionAttempt
+        ? 'ai.prompt_injection.blocked'
+        : 'ai.ambiguous_request.clarification',
+      requestId,
+      promptLength: prompt.length,
+    })
+    const result: AIConversationResult = {
+      intent: 'conversation',
+      message: injectionAttempt
+        ? INJECTION_REFUSAL_MESSAGE
+        : buildClarificationMessage(currentDiagram),
+      suggestions: injectionAttempt
+        ? []
+        : [
+            'Tell me the exact table or field to change',
+            'Ask for design suggestions without changing the diagram',
+          ],
+      qualityFindings,
+    }
+    return {
+      result,
+      diagnostics: {
+        mode,
+        fallback: false,
+        iterations: 0,
+        toolCalls: [],
+        usage: estimateFallbackUsage(),
+        latencyMs: Date.now() - startedAt,
+        toolLatencyMs: 0,
+      },
+    }
+  }
+
   const baseSystemPrompt = discussionRequest
-    ? `You are a database design assistant. The user wants discussion, not a canvas edit. Reply concisely in plain text or Markdown and never claim to have changed the diagram.\n\n${DATABASE_DESIGN_GUIDANCE}`
-    : `You generate valid, practical relational database diagrams as JSON.\n\n${DATABASE_DESIGN_GUIDANCE}`
+    ? `You are a database design assistant. The user wants discussion, not a canvas edit. Reply concisely in plain text or Markdown and never claim to have changed the diagram.\n\n${DATABASE_DESIGN_GUIDANCE}\n\n${PROMPT_SECURITY_GUIDANCE}`
+    : `You generate valid, practical relational database diagrams as JSON.\n\n${DATABASE_DESIGN_GUIDANCE}\n\n${PROMPT_SECURITY_GUIDANCE}`
   const basePrompt = discussionRequest
     ? buildConversationPrompt(prompt, currentDiagram, history)
     : buildDiagramPrompt(prompt, currentDiagram, history)
