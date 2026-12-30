@@ -9,6 +9,7 @@ import { useContext, useState } from 'react'
 import { NodesContext } from '../context/NodesContext'
 import { generatePrismaSchema } from '../utils/generatePrisma'
 import { generateRawSql } from '../utils/generateRawSql'
+import { generateSqlAlchemyModels } from '../utils/generateSqlAlchemy'
 import PrismaModal from './PrismaModal'
 import type { DiagramListItem } from '../types'
 import type { DiagramData } from '../services/diagram-api'
@@ -79,6 +80,7 @@ export default function Sidebar({
   const nodesContext = useContext(NodesContext)
   const [schema, setSchema] = useState<string>('')
   const [rawSql, setRawSql] = useState<string>('')
+  const [sqlAlchemyModels, setSqlAlchemyModels] = useState<string>('')
   const [open, setOpen] = useState(false)
   const [editingDiagramId, setEditingDiagramId] = useState<string | null>(null)
   const [diagramNameDraft, setDiagramNameDraft] = useState('')
@@ -113,8 +115,14 @@ export default function Sidebar({
         nodesContext.nodes as Node[],
         nodesContext.edges as Edge[]
       )
+      const sqlAlchemyModels = generateSqlAlchemyModels(
+        nodesContext.nodes as Node[],
+        nodesContext.edges as Edge[],
+        nodesContext.enums || []
+      )
       setSchema(schema)
       setRawSql(rawSql)
+      setSqlAlchemyModels(sqlAlchemyModels)
       setOpen(true)
     } else {
       console.log('No data available yet')
@@ -288,7 +296,13 @@ export default function Sidebar({
         <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
       </button>
       {/* Enums list removed from sidebar per request */}
-      <PrismaModal open={open} schema={schema} rawSql={rawSql} onClose={() => setOpen(false)} />
+      <PrismaModal
+        open={open}
+        schema={schema}
+        rawSql={rawSql}
+        sqlAlchemyModels={sqlAlchemyModels}
+        onClose={() => setOpen(false)}
+      />
       {diagramPendingDelete && (
         <div
           className="delete-diagram-overlay"
