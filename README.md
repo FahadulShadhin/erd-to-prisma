@@ -128,6 +128,17 @@ The frontend and API deploy as one Render web service defined in `render.yaml`:
 - OAuth callback: `https://erd-to-prisma.onrender.com/auth/github/callback`.
 - Run `pnpm db:migrate` against production before deploying code that adds migrations.
 
+#### Automatic deployment from `main`
+
+The `CI` GitHub Actions workflow verifies pushes to `main` with lint, tests, and both builds. Only after `verify` succeeds does its `deploy` job POST to the Render deploy hook, which deploys the latest commit on the service's connected branch (`main`). Pull requests run verification but never deploy.
+
+To enable it:
+
+1. In the Render service settings, create a **Deploy Hook** and copy its URL.
+2. In GitHub, add the repository secret `RENDER_DEPLOY_HOOK_URL` with that URL (**Settings → Secrets and variables → Actions**).
+3. Keep Render Auto-Deploy disabled. `render.yaml` sets `autoDeploy: false`; for an existing service not managed by the Blueprint, also turn off **Auto-Deploy** in the Render dashboard so pushes do not deploy twice.
+4. Ensure the Render service's connected branch is `main`.
+
 ### Docker Compose
 
 ```bash

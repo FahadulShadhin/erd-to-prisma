@@ -2,6 +2,7 @@ services:
   - type: web
     name: erd-to-prisma
     runtime: node
+    autoDeploy: false
     buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server
     startCommand: pnpm start
     healthCheckPath: /healthz

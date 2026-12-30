@@ -187,7 +187,10 @@ Keep class names and theme variables consistent across components. Both light an
   pricing flags.
 - `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`, `pnpm lint`,
   `pnpm test`, `pnpm build`, and `pnpm build:server` on Node 22 with pnpm 10 for
-  pushes to `main` and pull requests.
+  pushes to `main` and pull requests. On `main`, a dependent `deploy` job POSTs
+  to the Render deploy hook (`RENDER_DEPLOY_HOOK_URL` secret) only after
+  verification passes; `render.yaml` disables Render Auto-Deploy so GitHub
+  Actions is the single deployment trigger.
 - The README publishes the latest eval result table and labels the offline
   replay baseline separately from live model runs.
 
