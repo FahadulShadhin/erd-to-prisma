@@ -16,6 +16,8 @@ Design a relational data model visually, then turn it into a Prisma schema.
 
 - **Visual ERD editor:** entities, fields, enums, and 1:1, 1:N, or N:N relations on a React Flow canvas.
 - **Prisma output:** generate `schema.prisma` from the current diagram.
+- **SQL output:** generate PostgreSQL DDL as `schema.sql`.
+- **SQLAlchemy output:** generate SQLAlchemy 2.0 declarative models as `models.py`.
 - **Express starter:** download a generated Express + Prisma project in JavaScript or TypeScript.
 - **AI generation:** describe changes in chat. The model can call three server-side tools — `analyze_diagram`, `search_documentation`, and `validate_prisma_schema` — in a bounded loop (max 3 rounds, 8 calls, 25s per tool). Diagram results must pass a server-side `prisma validate` gate before being applied; providers that reject tool calling fall back to one request with deterministic context.
 - **Accounts:** GitHub sign-in saves diagrams per user in PostgreSQL. Guests can edit and use AI without signing in; for signed-in users, PostgreSQL is the source of truth and browser storage is a cache.
