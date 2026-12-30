@@ -124,15 +124,17 @@ The frontend and API deploy as one Render web service defined in `render.yaml`:
 
 - App: `https://erd-to-prisma.onrender.com/web`; API: `/api/...`; OAuth: `/auth/...`; health check: `/healthz`; `/` redirects to `/web/`.
 - Build: `pnpm install --frozen-lockfile --prod=false && pnpm build && pnpm build:server`
-- Start: `pnpm start`
+- Start: `pnpm start` — runs `pnpm db:migrate:prod` to apply pending compiled migrations before starting the API.
 - Required env vars: `NODE_ENV=production`, `DATABASE_URL`, `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `APP_ORIGIN=https://erd-to-prisma.onrender.com`, `API_ORIGIN=https://erd-to-prisma.onrender.com`, plus optional AI vars.
 - Leave `VITE_API_BASE_URL` unset (or same-origin); browser requests use `/api` and `/auth` on the current origin.
 - OAuth callback: `https://erd-to-prisma.onrender.com/auth/github/callback`.
-- Run `pnpm db:migrate` against production before deploying code that adds migrations.
+- Database migrations run automatically on every Render deploy. If a migration fails, it rolls back and the new API process does not start. The migration step is chained in the root `pnpm start` script rather than Render's `preDeployCommand`, which Render restricts to paid services.
+- To add a migration, create `server/migrations/00N_name.sql`, register it in `server/src/migrations.ts`, and deploy normally. The runner records applied files in `schema_migrations` and uses a PostgreSQL advisory lock so concurrent starts do not apply a migration twice.
+- Keep migrations compatible with the previous app version while a rolling deploy runs; split destructive changes across releases.
 
 #### Automatic deployment from `main`
 
-The `CI` GitHub Actions workflow verifies pushes to `main` with lint, tests, and both builds. Only after `verify` succeeds does its `deploy` job POST to the Render deploy hook, which deploys the latest commit on the service's connected branch (`main`). Pull requests run verification but never deploy.
+The `CI` GitHub Actions workflow verifies pushes to `main` with lint, tests, and both builds. Only after `verify` succeeds does its `deploy` job POST to the Render deploy hook, which deploys the latest commit on the service's connected branch (`main`). Render builds the service, runs pending database migrations, and then starts the API. Pull requests run verification but never deploy.
 
 To enable it:
 
@@ -159,8 +161,9 @@ Stop with `docker compose down` (add `-v` only to delete local database data).
 | `pnpm dev:server` | Start the Express API in watch mode |
 | `pnpm build` | Type-check and build the frontend |
 | `pnpm build:server` | Build and type-check the API |
-| `pnpm start` | Serve the API and built frontend from `dist/` |
-| `pnpm db:migrate` | Apply PostgreSQL migrations |
+| `pnpm start` | Apply pending compiled migrations, then serve the API and built frontend from `dist/` |
+| `pnpm db:migrate` | Apply PostgreSQL migrations from TypeScript source |
+| `pnpm db:migrate:prod` | Apply PostgreSQL migrations from the compiled server build |
 | `pnpm lint` | Run ESLint |
 | `pnpm test` | Type-check tests and run Vitest |
 | `pnpm eval:ai` | Run the offline AI eval baseline |

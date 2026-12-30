@@ -48,6 +48,23 @@ on port 8080; Nginx proxies requests to the API's internal port 3001.
 Stop with `docker compose down`; the database volume remains. Use
 `docker compose down -v` only when you intend to remove the local database.
 
+## Database migrations
+
+Configure the server environment and apply migrations locally with:
+
+```bash
+pnpm db:migrate
+```
+
+Migrations live in `server/migrations/` and are registered in
+`server/src/migrations.ts`. Add a new numbered SQL file and its registry entry
+in the same change. The runner applies registered migrations transactionally
+under a PostgreSQL advisory lock and records them in `schema_migrations`.
+
+Render deployments apply pending migrations automatically because `pnpm start`
+runs the compiled `pnpm db:migrate:prod` before launching the API; a failed
+migration prevents the new API process from starting.
+
 ## Automated tests and AI evals
 
 ```bash

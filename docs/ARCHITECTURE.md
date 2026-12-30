@@ -179,7 +179,8 @@ Keep class names and theme variables consistent across components. Both light an
   AI diagram conversion, server diagram and AI routes (including SSE tool events
   and Prisma gate errors), real `prisma validate` execution, the bounded tool
   loop, server tool execution, generation-core fallback/gating, generator parity,
-  and the eval harness validators. No database or provider key is required.
+  database migration registration/locking/rollback behavior, and the eval
+  harness validators. No database or provider key is required.
 - `server/evals/` is a deterministic golden eval suite with 32 cases across
   create (8), update (8), delete (6), ambiguous (5), and prompt-injection (5).
   Validators score parse rate, real Prisma schema validity, intent accuracy,
@@ -197,7 +198,9 @@ Keep class names and theme variables consistent across components. Both light an
   pushes to `main` and pull requests. On `main`, a dependent `deploy` job POSTs
   to the Render deploy hook (`RENDER_DEPLOY_HOOK_URL` secret) only after
   verification passes; `render.yaml` disables Render Auto-Deploy so GitHub
-  Actions is the single deployment trigger.
+  Actions is the single deployment trigger. The root `pnpm start` script runs
+  the compiled migration runner before launching the API, so pending migrations
+  apply automatically on each deployment and a failed migration blocks startup.
 - The README publishes the latest eval result table and labels the offline
   replay baseline separately from live model runs.
 
@@ -206,9 +209,9 @@ Keep class names and theme variables consistent across components. Both light an
 - Vite builds static assets to `dist/` using the `/web/` base path.
 - The Express API serves that static build at `/web` (and redirects `/` to `/web/`) in addition to the existing API routes at the origin root. Same-origin app/API hosting keeps session cookies same-site.
 - `server/` is a Node.js 22+ TypeScript Express API. Both the API and frontend deploy together as one Render web service at `https://erd-to-prisma.onrender.com`; `render.yaml` defines the build and start commands.
-- PostgreSQL stores application users, OAuth identities, and server sessions. Apply versioned SQL migrations with `pnpm db:migrate`.
+- PostgreSQL stores application users, OAuth identities, and server sessions. Versioned SQL migrations are recorded in `schema_migrations`, applied transactionally under a PostgreSQL advisory lock, and run automatically before the API starts on Render. Use `pnpm db:migrate` locally or `pnpm db:migrate:prod` with a compiled build.
 - Leave `VITE_API_BASE_URL` unset for same-origin deployments, or set it deliberately if the frontend is built for another API origin. Keep server-only OAuth/database/session settings on the API; do not expose server credentials in the Vite build.
-- `pnpm build` runs `tsc -b` and `vite build`; `pnpm build:server` type-checks and builds the API; `pnpm start` runs the built API server.
+- `pnpm build` runs `tsc -b` and `vite build`; `pnpm build:server` type-checks and builds the API; `pnpm start` applies pending compiled migrations and runs the built API server.
 - `Dockerfile` builds the frontend and serves it from `/web` with Nginx.
 - `server/Dockerfile` builds the frontend and API and runs the single Node.js 22 service.
 - `compose.yaml` starts PostgreSQL, runs migrations, starts the API, and serves the frontend on host port 8080 under `/web`.
