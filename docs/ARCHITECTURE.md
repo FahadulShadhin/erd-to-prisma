@@ -27,8 +27,10 @@ App
             -> validated discussion reply shown in chat, or gate-approved
                ERD JSON applied through the existing canvas state
        -> generatePrismaSchema(nodes, edges, enums)
+       -> generateRawSql(nodes, edges)
+       -> generateSqlAlchemyModels(nodes, edges, enums)
        -> PrismaModal
-            -> copy/download schema.prisma
+            -> copy/download schema.prisma, schema.sql, or models.py
             -> generateExpressTemplates(schema)
                  -> JSZip download
 ```
@@ -145,6 +147,11 @@ parity test in `server/test/prisma-schema-parity.test.ts`. Changes to fields,
 edge data, enum data, or relation semantics must keep this generator, the
 server port, and the corresponding UI in sync.
 
+`src/utils/generateRawSql.ts` generates PostgreSQL DDL, and
+`src/utils/generateSqlAlchemy.ts` generates SQLAlchemy 2.0 declarative Python
+models with enums, keys, indexes, and relationships. The schema modal exposes
+Prisma, SQL, and SQLAlchemy tabs for the current diagram.
+
 ## Template generation
 
 `src/components/TemplateModal.tsx` selects JavaScript or TypeScript output. `src/utils/generateTemplates.ts`:
@@ -168,7 +175,7 @@ Keep class names and theme variables consistent across components. Both light an
 ## Testing, CI, and evaluation
 
 - `pnpm test` type-checks the test configuration with `tsconfig.test.json` and
-  runs the Vitest + Supertest suite. It covers frontend Prisma/SQL generation and
+  runs the Vitest + Supertest suite. It covers frontend Prisma/SQL/SQLAlchemy generation and
   AI diagram conversion, server diagram and AI routes (including SSE tool events
   and Prisma gate errors), real `prisma validate` execution, the bounded tool
   loop, server tool execution, generation-core fallback/gating, generator parity,

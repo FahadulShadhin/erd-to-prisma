@@ -9,17 +9,31 @@ interface Props {
   open: boolean
   schema: string
   rawSql?: string
+  sqlAlchemyModels?: string
   onClose: () => void
 }
 
-export default function PrismaModal({ open, schema, rawSql, onClose }: Props) {
+type SchemaTab = 'prisma' | 'sql' | 'sqlalchemy'
+
+const schemaTabs: { id: SchemaTab; label: string; fileName: string }[] = [
+  { id: 'prisma', label: 'Prisma', fileName: 'schema.prisma' },
+  { id: 'sql', label: 'SQL', fileName: 'schema.sql' },
+  { id: 'sqlalchemy', label: 'SQLAlchemy', fileName: 'models.py' },
+]
+
+export default function PrismaModal({ open, schema, rawSql, sqlAlchemyModels, onClose }: Props) {
   const [templateOpen, setTemplateOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'prisma' | 'sql'>('prisma')
+  const [activeTab, setActiveTab] = useState<SchemaTab>('prisma')
 
   if (!open) return null
 
-  const activeContent = activeTab === 'sql' ? (rawSql ?? '') : schema
-  const fileName = activeTab === 'sql' ? 'schema.sql' : 'schema.prisma'
+  const activeTabConfig = schemaTabs.find((tab) => tab.id === activeTab) ?? schemaTabs[0]
+  const activeContent = activeTab === 'sql'
+    ? (rawSql ?? '')
+    : activeTab === 'sqlalchemy'
+      ? (sqlAlchemyModels ?? '')
+      : schema
+  const fileName = activeTabConfig.fileName
 
   const handleCopy = async () => {
     try {
@@ -51,7 +65,7 @@ export default function PrismaModal({ open, schema, rawSql, onClose }: Props) {
             <button
               className="btn icon-btn"
               onClick={handleCopy}
-              aria-label="Copy schema to clipboard"
+              aria-label={`Copy ${fileName} to clipboard`}
               title="Copy"
             >
               <img src={copyIcon} alt="Copy" />
@@ -87,20 +101,16 @@ export default function PrismaModal({ open, schema, rawSql, onClose }: Props) {
         </div>
         <div className="prisma-modal-body">
           <div className="prisma-modal-tabs">
-            <button
-              type="button"
-              className={`btn${activeTab === 'prisma' ? ' primary' : ''}`}
-              onClick={() => setActiveTab('prisma')}
-            >
-              Prisma
-            </button>
-            <button
-              type="button"
-              className={`btn${activeTab === 'sql' ? ' primary' : ''}`}
-              onClick={() => setActiveTab('sql')}
-            >
-              SQL
-            </button>
+            {schemaTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`btn${activeTab === tab.id ? ' primary' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
           <pre className="prisma-schema-textarea" tabIndex={0}>{activeContent}</pre>
         </div>
