@@ -4,7 +4,6 @@
 
 - Node.js 22 or later
 - pnpm
-- Docker and Docker Compose only for container validation
 
 ## Local workflow
 
@@ -31,22 +30,6 @@ Open `http://localhost:4173/web/`. To exercise the Express-served production
 build with the API, run `pnpm build && pnpm build:server` and then `pnpm start`
 with the server environment configured; open `http://localhost:3001/web` (or
 `http://localhost:$PORT/web`).
-
-Run the complete local stack in containers:
-
-```bash
-docker compose up --build
-```
-
-This starts PostgreSQL, runs migrations, then starts the API and frontend.
-Open `http://localhost:8080/web` (the root redirects there). GitHub login
-requires `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from the shell or a root
-`.env` file, plus an OAuth callback URL of
-`http://localhost:8080/auth/github/callback`. Compose keeps both OAuth origins
-on port 8080; Nginx proxies requests to the API's internal port 3001.
-
-Stop with `docker compose down`; the database volume remains. Use
-`docker compose down -v` only when you intend to remove the local database.
 
 ## Database migrations
 
@@ -93,7 +76,28 @@ pnpm eval:ai
 - Continuous integration in `.github/workflows/ci.yml` runs
   `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build`, and
   `pnpm build:server` on Node 22 with pnpm 10 for pushes to `main` and pull
-  requests.
+  requests. See [CI/CD pipeline](#cicd-pipeline) for the deploy stage.
+
+## CI/CD pipeline
+
+![CI/CD pipeline](./ci-cd-pipeline.svg)
+
+`.github/workflows/ci.yml` runs on pushes to `main` and pull requests with
+concurrency group `ci-${{ github.ref }}` and `cancel-in-progress: true`.
+
+1. `verify` on `ubuntu-latest`: checkout, pnpm 10, Node 22 with pnpm cache,
+   `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build`, and
+   `pnpm build:server`.
+2. `deploy` (main pushes only, after `verify` passes): checks the repository
+   secret `RENDER_DEPLOY_HOOK_URL` and POSTs it with `curl --fail`. A missing
+   secret or non-2xx response fails the job.
+3. Render (`autoDeploy: false`): builds the latest `main` commit, runs
+   `pnpm start` so pending compiled migrations apply before the API starts, and
+   checks `/healthz`. A failed migration rolls back and blocks startup.
+
+Pull requests run verification only and never trigger Render.
+`RENDER_DEPLOY_HOOK_URL` belongs in GitHub repository secrets; never commit it.
+See [Architecture](ARCHITECTURE.md#cicd-pipeline) for the system view.
 
 ## Manual feature smoke tests
 

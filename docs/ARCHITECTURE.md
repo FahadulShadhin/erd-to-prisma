@@ -204,6 +204,17 @@ Keep class names and theme variables consistent across components. Both light an
 - The README publishes the latest eval result table and labels the offline
   replay baseline separately from live model runs.
 
+## CI/CD pipeline
+
+![CI/CD pipeline](./ci-cd-pipeline.svg)
+
+- Triggers: pushes to `main` and pull requests. The `ci-${{ github.ref }}` concurrency group cancels superseded runs.
+- `verify` job (`ubuntu-latest`): `actions/checkout@v4`, pnpm 10 with Node 22 and a pnpm cache, `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm build:server`.
+- `deploy` job: requires `verify` and runs only for pushes to `main`. It fails if the `RENDER_DEPLOY_HOOK_URL` secret is missing and otherwise POSTs the Render deploy hook with `curl --fail`.
+- Render: `render.yaml` sets `autoDeploy: false`, so GitHub Actions is the single deployment trigger. Render builds the latest `main` commit, runs `pnpm start` (compiled migrations via `pnpm db:migrate:prod`, then the API server), and checks `/healthz`. A failed migration rolls back and prevents the new API process from starting.
+
+Pull requests run verification only and never reach the deploy job.
+
 ## Build and deployment
 
 - Vite builds static assets to `dist/` using the `/web/` base path.
@@ -212,9 +223,5 @@ Keep class names and theme variables consistent across components. Both light an
 - PostgreSQL stores application users, OAuth identities, and server sessions. Versioned SQL migrations are recorded in `schema_migrations`, applied transactionally under a PostgreSQL advisory lock, and run automatically before the API starts on Render. Use `pnpm db:migrate` locally or `pnpm db:migrate:prod` with a compiled build.
 - Leave `VITE_API_BASE_URL` unset for same-origin deployments, or set it deliberately if the frontend is built for another API origin. Keep server-only OAuth/database/session settings on the API; do not expose server credentials in the Vite build.
 - `pnpm build` runs `tsc -b` and `vite build`; `pnpm build:server` type-checks and builds the API; `pnpm start` applies pending compiled migrations and runs the built API server.
-- `Dockerfile` builds the frontend and serves it from `/web` with Nginx.
-- `server/Dockerfile` builds the frontend and API and runs the single Node.js 22 service.
-- `compose.yaml` starts PostgreSQL, runs migrations, starts the API, and serves the frontend on host port 8080 under `/web`.
-- `nginx.conf` serves the single-page application under `/web` and proxies `/api/` and `/auth/` to the API service.
 
 Generated output and dependencies should not be committed for routine source changes.

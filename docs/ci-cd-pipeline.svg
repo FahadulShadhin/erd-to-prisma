@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 0 1600 560" role="img" aria-labelledby="title description">
+  <title id="title">ERD to Prisma — CI/CD pipeline</title>
+  <desc id="description">Simple CI/CD flow: a push to main or a pull request triggers GitHub Actions verification (install, lint, test, build frontend and server). Pull requests stop after verification. Main pushes run the deploy job, which posts to the Render deploy hook; Render builds, applies migrations, starts the API, and serves the live app with a /healthz check.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#26231e"/>
+    </marker>
+    <style>
+      text { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; fill: #4c473d; }
+      .title { font-size: 32px; font-weight: 700; fill: #26231e; }
+      .subtitle { font-size: 16px; fill: #6b6354; }
+      .card { fill: #fffcf3; stroke: #d8ceb8; stroke-width: 1.25; }
+      .card-blue { fill: #fffcf3; stroke: #a8c8e0; stroke-width: 1.5; }
+      .card-purple { fill: #fffcf3; stroke: #bcbfe3; stroke-width: 1.5; }
+      .card-green { fill: #fffcf3; stroke: #bac98c; stroke-width: 1.5; }
+      .card-dashed { fill: #fffcf3; stroke: #c4b89e; stroke-width: 1.25; stroke-dasharray: 6 4; }
+      .card-title { font-size: 17px; font-weight: 700; fill: #26231e; }
+      .card-copy { font-size: 14px; fill: #5a5448; }
+      .small { font-size: 13px; fill: #6b6354; }
+      .step-text { font-size: 13px; font-weight: 700; fill: #fdf6e3; text-anchor: middle; }
+      .badge { fill: #26231e; }
+      .arrow-blue { fill: none; stroke: #26231e; stroke-width: 2; marker-end: url(#arrow-blue); }
+      .arrow-green { fill: none; stroke: #26231e; stroke-width: 2; marker-end: url(#arrow-green); }
+      .dashed { fill: none; stroke: #26231e; stroke-width: 1.75; stroke-dasharray: 7 6; marker-end: url(#arrow-gray); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="560" fill="#fdf6e3"/>
+  <text class="title" x="60" y="62">ERD to Prisma — CI/CD pipeline</text>
+  <text class="subtitle" x="60" y="96">Pull requests verify only; pushes to main verify, then deploy to Render.</text>
+  <line x1="60" y1="120" x2="1540" y2="120" stroke="#ddd3bc" stroke-width="1"/>
+
+  <!-- Step 1: trigger -->
+  <rect class="card-blue" x="60" y="190" width="240" height="150" rx="14"/>
+  <circle class="badge" cx="86" cy="220" r="12"/>
+  <text class="step-text" x="86" y="225">1</text>
+  <text class="card-title" x="110" y="226">Trigger</text>
+  <text class="card-copy" x="84" y="268">Push to main</text>
+  <text class="card-copy" x="84" y="294">or pull request</text>
+
+  <!-- Step 2: verify -->
+  <rect class="card-blue" x="370" y="190" width="240" height="150" rx="14"/>
+  <circle class="badge" cx="396" cy="220" r="12"/>
+  <text class="step-text" x="396" y="225">2</text>
+  <text class="card-title" x="420" y="226">Verify</text>
+  <text class="card-copy" x="394" y="268">Install · lint · test</text>
+  <text class="card-copy" x="394" y="294">Build frontend + API</text>
+
+  <!-- Step 3: deploy job -->
+  <rect class="card-purple" x="680" y="190" width="240" height="150" rx="14"/>
+  <circle class="badge" cx="706" cy="220" r="12"/>
+  <text class="step-text" x="706" y="225">3</text>
+  <text class="card-title" x="730" y="226">Deploy job</text>
+  <text class="card-copy" x="704" y="268">Main pushes only</text>
+  <text class="card-copy" x="704" y="294">POST Render hook</text>
+
+  <!-- Step 4: render release -->
+  <rect class="card-purple" x="990" y="190" width="240" height="150" rx="14"/>
+  <circle class="badge" cx="1016" cy="220" r="12"/>
+  <text class="step-text" x="1016" y="225">4</text>
+  <text class="card-title" x="1040" y="226">Render release</text>
+  <text class="card-copy" x="1014" y="268">Build app + API</text>
+  <text class="card-copy" x="1014" y="294">Migrate, then start</text>
+
+  <!-- Step 5: live service -->
+  <rect class="card-green" x="1300" y="190" width="240" height="150" rx="14"/>
+  <circle class="badge" cx="1326" cy="220" r="12"/>
+  <text class="step-text" x="1326" y="225">5</text>
+  <text class="card-title" x="1350" y="226">Live service</text>
+  <text class="card-copy" x="1324" y="268">Health check /healthz</text>
+  <text class="card-copy" x="1324" y="294">App served at /web</text>
+
+  <!-- Main flow connectors -->
+  <path class="arrow-blue" d="M300 265H370"/>
+  <path class="arrow-blue" d="M610 265H680"/>
+  <path class="arrow-blue" d="M920 265H990"/>
+  <path class="arrow-green" d="M1230 265H1300"/>
+
+  <!-- Pull request branch -->
+  <path class="dashed" d="M490 340V392"/>
+  <rect class="card-dashed" x="270" y="392" width="440" height="76" rx="12"/>
+  <text class="card-title" x="294" y="424">Pull request</text>
+  <text class="small" x="294" y="448">Verify only · deploy job skipped</text>
+
+  <text class="small" x="60" y="520">Render Auto-Deploy is disabled — GitHub Actions is the single deployment trigger.</text>
+</svg>

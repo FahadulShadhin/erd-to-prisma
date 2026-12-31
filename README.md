@@ -43,7 +43,7 @@ See [Architecture](docs/ARCHITECTURE.md) and [AI architecture](docs/AI_ARCHITECT
 | Validation and exports | Zod, JSZip, Prisma CLI (`prisma validate`) |
 | AI | OpenAI-compatible SDK, bounded tool loop, server Prisma generator port |
 | Testing | Vitest, Supertest, GitHub Actions CI, golden AI evals |
-| Deployment | Single Render web service, Docker Compose |
+| Deployment | Single Render web service via GitHub Actions |
 | Package manager | pnpm |
 
 ## Run locally
@@ -120,6 +120,10 @@ The offline row verifies the harness, reference contract, tool loop, server Pris
 
 ## Deployment
 
+![CI/CD pipeline](docs/ci-cd-pipeline.svg)
+
+Pull requests run verification only. Pushes to `main` that pass verification trigger the Render deploy hook; Render builds the latest commit, applies pending migrations, and starts the API.
+
 ### Render
 
 The frontend and API deploy as one Render web service defined in `render.yaml`:
@@ -144,16 +148,6 @@ To enable it:
 2. In GitHub, add the repository secret `RENDER_DEPLOY_HOOK_URL` with that URL (**Settings → Secrets and variables → Actions**).
 3. Keep Render Auto-Deploy disabled. `render.yaml` sets `autoDeploy: false`; for an existing service not managed by the Blueprint, also turn off **Auto-Deploy** in the Render dashboard so pushes do not deploy twice.
 4. Ensure the Render service's connected branch is `main`.
-
-### Docker Compose
-
-```bash
-docker compose up --build
-```
-
-Open `http://localhost:8080/web`. Compose starts PostgreSQL, applies migrations, runs the API, and serves the frontend through Nginx. Register the OAuth callback as `http://localhost:8080/auth/github/callback`. Compose placeholders are development-only; supply real OAuth credentials via shell env or a root `.env` for login.
-
-Stop with `docker compose down` (add `-v` only to delete local database data).
 
 ## Commands
 
