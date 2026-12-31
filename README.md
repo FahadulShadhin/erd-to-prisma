@@ -3,8 +3,8 @@
 [![CI](https://github.com/FahadulShadhin/erd-to-prisma/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FahadulShadhin/erd-to-prisma/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-Vitest%20%2B%20Supertest-6E9F18?logo=vitest&logoColor=white)](docs/DEVELOPMENT.md#automated-tests-and-ai-evals)
 [![Deployment: Render](https://img.shields.io/badge/Deployment-Render-46E3B7?logo=render&logoColor=black)](https://erd-to-prisma.onrender.com/web)
-[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
-[![React Flow](https://img.shields.io/badge/React_Flow-12-FF0072)](https://reactflow.dev/)
+<!-- [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev/) -->
+<!-- [![React Flow](https://img.shields.io/badge/React_Flow-12-FF0072)](https://reactflow.dev/) -->
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7F5AA6)](LICENSE)
